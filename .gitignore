@@ -1,0 +1,42 @@
+# ===== OS =====
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# ===== IDE =====
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+
+# ===== Java / Maven =====
+target/
+*.class
+*.jar
+*.war
+*.ear
+!mvnw
+!mvnw.cmd
+
+# ===== Node / Vue (前端) =====
+node_modules/
+dist/
+.nuxt/
+.vite/
+*.tsbuildinfo
+
+# ===== Logs & local env =====
+*.log
+*.tmp
+.env
+.env.local
+application-local.yml
+application-local.properties
+
+# ===== Misc =====
+*.bak
+*.swp
