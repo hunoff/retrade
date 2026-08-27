@@ -1,0 +1,68 @@
+# 闲转(Retrade) 本地开发中间件 —— Docker 方案
+# 说明：
+#   - Redis / MinIO / RabbitMQ 容器化（你无需手动下载任何二进制）
+#   - MySQL 8 仍用你本机已装的原生实例（localhost:3306），避免重复与端口冲突
+#   - 应用侧 application-dev.yml 连接全部指向 localhost，切换 Docker/原生对代码零影响
+# 启动： docker compose -f docker-compose.dev.yml up -d
+# 停止： docker compose -f docker-compose.dev.yml down
+# 重置： docker compose -f docker-compose.dev.yml down -v   （会清掉 .docker/ 下所有数据）
+# 数据： 各中间件数据落在仓库 .docker/<svc>/ 下（已 gitignore），可随时删了重来。
+
+services:
+  redis:
+    image: redis:7
+    container_name: retrade-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./.docker/redis/data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: retrade-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: retrade
+      MINIO_ROOT_PASSWORD: retrade123
+    ports:
+      - "9000:9000"   # API
+      - "9001:9001"   # 控制台
+    volumes:
+      - ./.docker/minio/data:/data
+
+  # 一次性初始化：等 minio 起来后自动建 retrade bucket（账号 retrade/retrade123）
+  minio-init:
+    image: minio/mc:latest
+    container_name: retrade-minio-init
+    depends_on:
+      - minio
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until mc alias set local http://minio:9000 retrade retrade123 2>/dev/null; do sleep 2; done
+        mc mb -p local/retrade || true
+        echo "minio bucket 'retrade' ready"
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: retrade-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"    # AMQP
+      - "15672:15672"  # 管理控制台
+    volumes:
+      - ./.docker/rabbitmq/data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

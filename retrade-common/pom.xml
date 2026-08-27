@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.ruoyi</groupId>
+        <artifactId>ruoyi</artifactId>
+        <version>3.9.2</version>
+    </parent>
+
+    <groupId>com.retrade</groupId>
+    <artifactId>retrade-common</artifactId>
+    <version>3.9.2</version>
+    <packaging>jar</packaging>
+
+    <name>retrade-common</name>
+    <description>闲转跨模块公共组件（幂等 / 订单状态机 / 库存锁），被各业务模块复用</description>
+
+    <dependencies>
+        <!-- Redis：IdempotentManager / StockLockManager 依赖 StringRedisTemplate -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <!-- Spring 上下文：@Component 等 -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+        </dependency>
+        <!-- Spring Web：统一响应 Result / 全局异常处理器依赖（RestControllerAdvice / ResponseEntity） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
+        </dependency>
+    </dependencies>
+</project>

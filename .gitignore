@@ -40,3 +40,14 @@ application-local.properties
 # ===== Misc =====
 *.bak
 *.swp
+
+# ===== Docker 本地中间件数据 (docker-compose.dev.yml 持久化目录) =====
+.docker/
+# 原生方案便携二进制(若后续切换回方案A)
+.tools/
+
+# ===== WorkBuddy agent 私有目录(含记忆/日志, 禁止提交) =====
+.workbuddy/
+
+# ===== Maven Wrapper(本项目用 mvn.sh 启动器, 无 wrapper) =====
+.mvn/
