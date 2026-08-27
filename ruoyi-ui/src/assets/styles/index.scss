@@ -5,6 +5,11 @@
 @use './btn.scss';
 @use './ruoyi.scss';
 
+/* 闲转品牌色：覆盖 Element Plus 主色（路线图 M0 step 8） */
+:root {
+  --el-color-primary: #FF5000;
+}
+
 body {
   height: 100%;
   margin: 0;

@@ -1,0 +1,21 @@
+# 闲转(Retrade) 开发环境专属配置
+# 激活方式：application.yml 中 spring.profiles.active: druid,dev
+# 说明：
+#   - Redis 已在 application.yml 默认 localhost:6379，此处不再重复
+#   - 数据源 / Flyway 已在 application-druid.yml（MySQL localhost:3306 / retrade / 123456）
+#   - 下方补齐 MinIO 连接段 与 通知/MQ 开关，与《闲转M0本地环境配置.md》§4 一致
+#   - 所有地址均为 localhost，Docker 与原生方案对 Java 代码零影响，可随时互切
+
+# ===== MinIO（兼容 S3 的对象存储，存放商品图 / 头像等） =====
+minio:
+  endpoint: http://localhost:9000      # API 地址（控制台为 9001）
+  access-key: retrade
+  secret-key: retrade123
+  bucket: retrade                      # docker-compose 的 minio-init 已自动创建
+
+# ===== 通知与 MQ 开关 =====
+# M0 / M1 关闭；M3 / M4 启用 RabbitMQ 后将该值置 true，并接入 retrade-notify 模块
+retrade:
+  notification:
+    mq:
+      enabled: false

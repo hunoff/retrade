@@ -1,8 +1,8 @@
 {
-  "name": "ruoyi",
+  "name": "retrade-ui",
   "version": "3.9.2",
-  "description": "若依管理系统",
-  "author": "若依",
+  "description": "闲转二手交易平台管理后台",
+  "author": "闲转",
   "license": "MIT",
   "type": "module",
   "scripts": {
