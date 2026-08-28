@@ -1,0 +1,56 @@
+package com.retrade.user.mapper;
+
+import com.retrade.user.domain.Member;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+
+/**
+ * 平台用户主表数据层（MyBatis 注解方式）。
+ *
+ * <p>依赖 {@code mybatis-config.xml} 的 mapUnderscoreToCamelCase=true，
+ * 使用 SELECT * 即可将下划线列自动映射到 Member 的驼峰属性。</p>
+ */
+@Mapper
+public interface MemberMapper {
+
+    @Select("SELECT * FROM member WHERE id = #{id} AND deleted = 0")
+    Member selectById(@Param("id") Long id);
+
+    @Select("SELECT * FROM member WHERE username = #{username} AND deleted = 0")
+    Member selectByUsername(@Param("username") String username);
+
+    @Select("SELECT * FROM member WHERE phone = #{phone} AND deleted = 0")
+    Member selectByPhone(@Param("phone") String phone);
+
+    @Select("SELECT * FROM member WHERE email = #{email} AND deleted = 0")
+    Member selectByEmail(@Param("email") String email);
+
+    @Select("SELECT COUNT(1) FROM member WHERE username = #{username} AND deleted = 0")
+    int countByUsername(@Param("username") String username);
+
+    @Select("SELECT COUNT(1) FROM member WHERE phone = #{phone} AND deleted = 0")
+    int countByPhone(@Param("phone") String phone);
+
+    @Select("SELECT COUNT(1) FROM member WHERE email = #{email} AND deleted = 0")
+    int countByEmail(@Param("email") String email);
+
+    @Insert("INSERT INTO member (username, phone, email, password, nickname, avatar, credit_score, role, status, deleted, created_at, updated_at) "
+            + "VALUES (#{username}, #{phone}, #{email}, #{password}, #{nickname}, #{avatar}, #{creditScore}, #{role}, #{status}, #{deleted}, #{createdAt}, #{updatedAt})")
+    @Options(useGeneratedKeys = true, keyProperty = "id")
+    int insert(Member member);
+
+    @Update("UPDATE member SET phone = #{phone}, email = #{email}, password = #{password}, nickname = #{nickname}, "
+            + "avatar = #{avatar}, credit_score = #{creditScore}, role = #{role}, status = #{status}, "
+            + "last_login_at = #{lastLoginAt}, updated_at = #{updatedAt} WHERE id = #{id} AND deleted = 0")
+    int updateById(Member member);
+
+    @Update("UPDATE member SET status = #{status}, updated_at = NOW(3) WHERE id = #{id}")
+    int updateStatus(@Param("id") Long id, @Param("status") Integer status);
+
+    @Update("UPDATE member SET last_login_at = NOW(3), updated_at = NOW(3) WHERE id = #{id}")
+    int touchLastLogin(@Param("id") Long id);
+}

@@ -12,8 +12,8 @@ import org.springframework.context.annotation.EnableAspectJAutoProxy;
 @Configuration
 // 表示通过aop框架暴露该代理对象,AopContext能够访问
 @EnableAspectJAutoProxy(exposeProxy = true)
-// 指定要扫描的Mapper类的包的路径
-@MapperScan("com.ruoyi.**.mapper")
+// 指定要扫描的Mapper类的包的路径（含闲转业务模块 com.retrade.**.mapper）
+@MapperScan({"com.ruoyi.**.mapper", "com.retrade.**.mapper"})
 public class ApplicationConfig
 {
 }

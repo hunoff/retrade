@@ -177,6 +177,20 @@
                 <version>${ruoyi.version}</version>
             </dependency>
 
+            <!-- 闲转用户模块 -->
+            <dependency>
+                <groupId>com.retrade</groupId>
+                <artifactId>retrade-user</artifactId>
+                <version>${ruoyi.version}</version>
+            </dependency>
+
+            <!-- 闲转商品模块 -->
+            <dependency>
+                <groupId>com.retrade</groupId>
+                <artifactId>retrade-product</artifactId>
+                <version>${ruoyi.version}</version>
+            </dependency>
+
         </dependencies>
     </dependencyManagement>
 
@@ -188,6 +202,8 @@
         <module>ruoyi-generator</module>
         <module>ruoyi-common</module>
         <module>retrade-common</module>
+        <module>retrade-user</module>
+        <module>retrade-product</module>
     </modules>
     <packaging>pom</packaging>
 

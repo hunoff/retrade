@@ -70,6 +70,18 @@
             <artifactId>retrade-common</artifactId>
         </dependency>
 
+        <!-- 闲转用户模块（注册 / 登录 / 资料 / 地址 / 信用）-->
+        <dependency>
+            <groupId>com.retrade</groupId>
+            <artifactId>retrade-user</artifactId>
+        </dependency>
+
+        <!-- 闲转商品模块（类目 / 发布 / 详情 / 列表 / 收藏 / 图片）-->
+        <dependency>
+            <groupId>com.retrade</groupId>
+            <artifactId>retrade-product</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>
