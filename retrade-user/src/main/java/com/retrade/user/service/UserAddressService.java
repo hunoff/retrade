@@ -24,4 +24,7 @@ public interface UserAddressService {
     int clearDefault(Long userId);
 
     int countDefault(Long userId);
+
+    /** 将指定地址设为默认（仅本人） */
+    int setDefault(Long id, Long userId);
 }

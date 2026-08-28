@@ -54,4 +54,9 @@ public class UserAddressServiceImpl implements UserAddressService {
     public int countDefault(Long userId) {
         return userAddressMapper.countDefault(userId);
     }
+
+    @Override
+    public int setDefault(Long id, Long userId) {
+        return userAddressMapper.setDefault(id, userId);
+    }
 }

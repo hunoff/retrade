@@ -28,6 +28,16 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
+    public Member selectByPhone(String phone) {
+        return memberMapper.selectByPhone(phone);
+    }
+
+    @Override
+    public Member selectByEmail(String email) {
+        return memberMapper.selectByEmail(email);
+    }
+
+    @Override
     public boolean existsByUsername(String username) {
         return memberMapper.countByUsername(username) > 0;
     }
@@ -51,6 +61,11 @@ public class MemberServiceImpl implements MemberService {
     @Override
     public int update(Member member) {
         return memberMapper.updateById(member);
+    }
+
+    @Override
+    public int updateProfile(Long id, String nickname, String intro, String avatar) {
+        return memberMapper.updateProfile(id, nickname, intro, avatar);
     }
 
     @Override

@@ -13,6 +13,10 @@ public interface MemberService {
 
     Member selectByUsername(String username);
 
+    Member selectByPhone(String phone);
+
+    Member selectByEmail(String email);
+
     boolean existsByUsername(String username);
 
     boolean existsByPhone(String phone);
@@ -23,6 +27,9 @@ public interface MemberService {
     Long create(Member member);
 
     int update(Member member);
+
+    /** 资料更新：仅更新非空字段（nickname/intro/avatar） */
+    int updateProfile(Long id, String nickname, String intro, String avatar);
 
     int updateStatus(Long id, Integer status);
 

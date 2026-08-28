@@ -145,3 +145,18 @@ xss:
   excludes: /system/notice
   # 匹配链接
   urlPatterns: /system/*,/monitor/*,/tool/*
+
+# 闲转 C2C 用户 JWT（独立密钥，与 RuoYi 后台 token 互不干扰）
+retrade:
+  jwt:
+    # HS256 要求密钥 ≥ 32 字节（含中文/特殊字符，长度已留余量）
+    secret: retrade-c2c-jwt-secret-2026-xiantrade-platform-9f3a7b2c
+    access-ttl-minutes: 120      # accessToken 有效期 2h
+    refresh-ttl-days: 7          # refreshToken 有效期 7d
+
+# 文件上传（头像/商品图片），Tomcat 层上限，业务层再按接口细化（头像 5MB、商品图 5MB）
+spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB

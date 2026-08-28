@@ -28,6 +28,8 @@ public class Member implements Serializable {
     private String nickname;
     /** 头像 URL（MinIO/CDN） */
     private String avatar;
+    /** 个人简介 */
+    private String intro;
     /** 信用分，初始 100，违规扣减（BR5） */
     private Integer creditScore;
     /** 0 普通用户 1 认证商家 */
@@ -97,6 +99,14 @@ public class Member implements Serializable {
 
     public void setAvatar(String avatar) {
         this.avatar = avatar;
+    }
+
+    public String getIntro() {
+        return intro;
+    }
+
+    public void setIntro(String intro) {
+        this.intro = intro;
     }
 
     public Integer getCreditScore() {

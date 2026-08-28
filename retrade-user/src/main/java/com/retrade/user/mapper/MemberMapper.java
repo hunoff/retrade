@@ -53,4 +53,18 @@ public interface MemberMapper {
 
     @Update("UPDATE member SET last_login_at = NOW(3), updated_at = NOW(3) WHERE id = #{id}")
     int touchLastLogin(@Param("id") Long id);
+
+    /**
+     * 资料更新（PATCH /users/me）：仅更新非空字段，且始终刷新 updated_at。
+     */
+    @Update("<script>UPDATE member <set>"
+            + "<if test='nickname != null'>nickname = #{nickname},</if>"
+            + "<if test='intro != null'>intro = #{intro},</if>"
+            + "<if test='avatar != null'>avatar = #{avatar},</if>"
+            + "updated_at = NOW(3)</set> "
+            + "WHERE id = #{id} AND deleted = 0</script>")
+    int updateProfile(@Param("id") Long id,
+                      @Param("nickname") String nickname,
+                      @Param("intro") String intro,
+                      @Param("avatar") String avatar);
 }

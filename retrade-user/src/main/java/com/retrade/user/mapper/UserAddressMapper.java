@@ -40,4 +40,7 @@ public interface UserAddressMapper {
 
     @Select("SELECT COUNT(1) FROM user_address WHERE user_id = #{userId} AND is_default = 1 AND deleted = 0")
     int countDefault(@Param("userId") Long userId);
+
+    @Update("UPDATE user_address SET is_default = 1, updated_at = NOW(3) WHERE id = #{id} AND user_id = #{userId} AND deleted = 0")
+    int setDefault(@Param("id") Long id, @Param("userId") Long userId);
 }
