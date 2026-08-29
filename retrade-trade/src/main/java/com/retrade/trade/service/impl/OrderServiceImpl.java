@@ -8,10 +8,14 @@ import com.retrade.common.api.UserApi;
 import com.retrade.common.api.dto.AddressSnapshot;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
+import com.retrade.common.order.OrderEvent;
+import com.retrade.common.order.OrderStateMachine;
+import com.retrade.common.order.OrderStatus;
 import com.retrade.common.stock.StockLockManager;
 import com.retrade.trade.domain.Order;
 import com.retrade.trade.domain.OrderItem;
 import com.retrade.trade.domain.OrderStatusLog;
+import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
 import com.retrade.trade.dto.CreateOrderResultVO;
 import com.retrade.trade.mapper.OrderItemMapper;
@@ -201,5 +205,51 @@ public class OrderServiceImpl implements OrderService {
     private CreateOrderResultVO toResult(Order order, String paymentNo) {
         return new CreateOrderResultVO(order.getId(), order.getOrderNo(), order.getAmount(),
                 paymentNo, order.getExpireAt());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ConfirmReceiveResultVO confirmReceive(Long memberId, Long orderId) {
+        if (orderId == null) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "orderId 必填");
+        }
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BizException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        if (!Objects.equals(order.getBuyerId(), memberId)) {
+            throw new BizException(ErrorCode.ORDER_NOT_OWNER);
+        }
+        int current = order.getStatus();
+        if (current < 0 || current >= OrderStatus.values().length) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, "未知订单状态: " + current);
+        }
+        // 状态机校验：仅 SHIPPED(2) 可确认收货 → COMPLETED(3)
+        int target;
+        try {
+            target = OrderStateMachine.transition(
+                    OrderStatus.values()[current], OrderEvent.CONFIRM_RECEIVE).ordinal();
+        } catch (IllegalStateException e) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, e.getMessage());
+        }
+        int rows = orderMapper.updateStatus(orderId, target);
+        if (rows <= 0) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, "订单状态更新失败");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        orderMapper.updateFinishedAt(orderId, now);
+        OrderStatusLog log = new OrderStatusLog();
+        log.setOrderId(orderId);
+        log.setFromStatus(current);
+        log.setToStatus(target);
+        log.setOperator("buyer");
+        log.setRemark("确认收货");
+        log.setDeleted(0);
+        log.setCreatedAt(now);
+        log.setUpdatedAt(now);
+        orderStatusLogMapper.insert(log);
+        // BR1 担保打款：把托管资金结算给卖家，并写 wallet_transactions 账本
+        paymentApi.settle(orderId, order.getSellerId(), order.getAmount());
+        return new ConfirmReceiveResultVO(orderId, order.getOrderNo(), target, now);
     }
 }

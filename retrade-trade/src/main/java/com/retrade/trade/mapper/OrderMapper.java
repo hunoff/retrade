@@ -42,6 +42,9 @@ public interface OrderMapper {
     @Update("UPDATE orders SET expire_at = #{expireAt}, updated_at = NOW(3) WHERE id = #{id} AND deleted = 0")
     int updateExpireAt(@Param("id") Long id, @Param("expireAt") java.time.LocalDateTime expireAt);
 
+    @Update("UPDATE orders SET finished_at = #{finishedAt}, updated_at = NOW(3) WHERE id = #{id} AND deleted = 0")
+    int updateFinishedAt(@Param("id") Long id, @Param("finishedAt") java.time.LocalDateTime finishedAt);
+
     /** BR3：扫出已过期的待付款订单（status=0 且 expire_at < now） */
     @Select("SELECT * FROM orders WHERE status = 0 AND expire_at IS NOT NULL AND expire_at < NOW(3) AND deleted = 0")
     List<Order> selectExpiredPending();

@@ -1,10 +1,12 @@
 package com.retrade.trade.controller;
 
 import com.retrade.common.core.domain.Result;
+import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
 import com.retrade.trade.dto.CreateOrderResultVO;
 import com.retrade.trade.service.OrderService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,5 +29,11 @@ public class OrderController {
     public Result<CreateOrderResultVO> create(@AuthenticationPrincipal Long memberId,
                                                @RequestBody CreateOrderRequest req) {
         return Result.success(orderService.createOrder(memberId, req));
+    }
+
+    @PostMapping("/{orderId}/confirm")
+    public Result<ConfirmReceiveResultVO> confirmReceive(@AuthenticationPrincipal Long memberId,
+                                                          @PathVariable("orderId") Long orderId) {
+        return Result.success(orderService.confirmReceive(memberId, orderId));
     }
 }

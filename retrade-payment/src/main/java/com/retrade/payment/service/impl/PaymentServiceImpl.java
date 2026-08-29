@@ -4,10 +4,13 @@ import com.retrade.common.api.OrderApi;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
 import com.retrade.payment.domain.Payment;
+import com.retrade.payment.domain.WalletTransactions;
 import com.retrade.payment.gateway.PaymentGateway;
 import com.retrade.payment.mapper.PaymentMapper;
+import com.retrade.payment.mapper.WalletTransactionsMapper;
 import com.retrade.payment.service.PaymentService;
 import com.retrade.payment.util.PaymentNoGenerator;
+import com.retrade.payment.util.SettleNoGenerator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,22 +28,31 @@ import java.util.Objects;
  * {@link #handleCallback(String, String)} 为渠道异步回调入口，用 payment_no 幂等去重（BR7）。</p>
  *
  * <p>幂等：支付单已是「已支付」态时，pay / handleCallback 均直接返回，不重复处理。</p>
+ *
+ * <p>步骤 5：确认收货后担保打款（BR1）。{@link #settle(Long, Long, BigDecimal)} 由交易域
+ * 在买家确认收货（订单进入 COMPLETED）后调用，把托管资金结算给卖家：支付单推进到
+ * 「已结算(5)」，并写 {@code wallet_transactions} 账本（direction=收入, refType=SETTLE）留痕。
+ * 幂等：已是「已结算」态直接返回。</p>
  */
 @Service
 public class PaymentServiceImpl implements PaymentService {
 
-    /** 支付单状态：0 待支付 / 2 已支付（1 支付中、3 失败、4 已退款） */
+    /** 支付单状态：0 待支付 / 2 已支付 / 5 已结算（1 支付中、3 失败、4 已退款） */
     private static final int STATUS_PENDING = 0;
     private static final int STATUS_PAID = 2;
+    private static final int STATUS_SETTLED = 5;
 
     private final PaymentMapper paymentMapper;
     private final PaymentGateway paymentGateway;
     private final OrderApi orderApi;
+    private final WalletTransactionsMapper walletTransactionsMapper;
 
-    public PaymentServiceImpl(PaymentMapper paymentMapper, PaymentGateway paymentGateway, OrderApi orderApi) {
+    public PaymentServiceImpl(PaymentMapper paymentMapper, PaymentGateway paymentGateway,
+                              OrderApi orderApi, WalletTransactionsMapper walletTransactionsMapper) {
         this.paymentMapper = paymentMapper;
         this.paymentGateway = paymentGateway;
         this.orderApi = orderApi;
+        this.walletTransactionsMapper = walletTransactionsMapper;
     }
 
     @Override
@@ -128,6 +140,41 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BizException(ErrorCode.PAY_FAILED);
         }
         onPaid(payment);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void settle(Long orderId, Long sellerId, BigDecimal amount) {
+        if (orderId == null || sellerId == null || amount == null
+                || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "结算参数非法");
+        }
+        Payment payment = paymentMapper.selectByOrderId(orderId);
+        if (payment == null) {
+            throw new BizException(ErrorCode.PAY_CREATE_FAIL, "支付单不存在");
+        }
+        // BR7 幂等：已结算直接返回，不重复打款
+        if (Objects.equals(payment.getStatus(), STATUS_SETTLED)) {
+            return;
+        }
+        int rows = paymentMapper.updateStatus(payment.getId(), STATUS_SETTLED);
+        if (rows <= 0) {
+            throw new BizException(ErrorCode.PAY_FAILED, "支付单结算失败");
+        }
+        // BR1 打款留痕：写虚拟账户流水账本（贷记卖家）
+        WalletTransactions tx = new WalletTransactions();
+        tx.setUserId(sellerId);
+        tx.setOrderId(orderId);
+        tx.setDirection(1); // 1 收入
+        tx.setAmount(amount);
+        tx.setBalanceAfter(null);
+        tx.setRefNo(SettleNoGenerator.next());
+        tx.setRefType("SETTLE");
+        tx.setRemark("担保交易完成，打款给卖家");
+        tx.setDeleted(0);
+        tx.setCreatedAt(LocalDateTime.now());
+        tx.setUpdatedAt(LocalDateTime.now());
+        walletTransactionsMapper.insert(tx);
     }
 
     /**

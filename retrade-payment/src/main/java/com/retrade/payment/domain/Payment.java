@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
  * <p>对应数据库 {@code payment} 表（M0 Flyway V1.00）。{@code paymentNo} 为幂等键（BR7），
  * 支付渠道回调以它为去重依据。</p>
  *
- * <p>{@code status}：0 待支付 / 1 支付中 / 2 已支付 / 3 失败 / 4 已退款。</p>
+ * <p>{@code status}：0 待支付 / 1 支付中 / 2 已支付 / 3 失败 / 4 已退款 / 5 已结算（担保打款完成）。</p>
  */
 public class Payment implements Serializable {
 
@@ -27,7 +27,7 @@ public class Payment implements Serializable {
     private String channel;
     /** 支付金额 */
     private BigDecimal amount;
-    /** 0 待支付 1 支付中 2 已支付 3 失败 4 已退款 */
+    /** 0 待支付 1 支付中 2 已支付 3 失败 4 已退款 5 已结算 */
     private Integer status;
     private LocalDateTime paidAt;
     /** 渠道异步回调原文（幂等去重，BR7） */
