@@ -31,6 +31,9 @@ public interface PaymentMapper {
     @Select("SELECT * FROM payment WHERE payment_no = #{paymentNo} AND deleted = 0")
     Payment selectByPaymentNo(@Param("paymentNo") String paymentNo);
 
+    @Select("SELECT payment_no FROM payment WHERE order_id = #{orderId} AND deleted = 0 LIMIT 1")
+    String selectPaymentNoByOrderId(@Param("orderId") Long orderId);
+
     @Select("SELECT * FROM payment WHERE order_id = #{orderId} AND deleted = 0")
     Payment selectByOrderId(@Param("orderId") Long orderId);
 

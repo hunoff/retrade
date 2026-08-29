@@ -1,5 +1,6 @@
 package com.retrade.user.service;
 
+import com.retrade.common.api.UserApi;
 import com.retrade.common.core.domain.PageVO;
 import com.retrade.user.dto.AddressRequest;
 import com.retrade.user.dto.AdminUserVO;
@@ -12,11 +13,11 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 /**
- * 用户资料与地址业务接口（步骤 4）。
+ * 用户资料与地址业务接口（步骤 4）。同时实现跨模块 {@link UserApi} 契约，供交易域取收货地址。
  *
  * <p>所有方法以 {@code memberId} 为调用方身份，地址类操作强制校验归属。</p>
  */
-public interface UserService {
+public interface UserService extends UserApi {
 
     /** 获取当前用户资料（phone/email 脱敏） */
     UserVO getProfile(Long memberId);
@@ -34,7 +35,7 @@ public interface UserService {
     List<UserAddressVO> listAddresses(Long memberId);
 
     /** 单个地址详情（校验归属） */
-    UserAddressVO getAddress(Long memberId, Long id);
+    UserAddressVO getAddressDetail(Long memberId, Long id);
 
     /** 新增地址（isDefault=1 时清掉其余默认标记） */
     Long createAddress(Long memberId, AddressRequest request);

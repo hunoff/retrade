@@ -1,5 +1,6 @@
 package com.retrade.product.service;
 
+import com.retrade.common.api.ProductApi;
 import com.retrade.common.core.domain.PageVO;
 import com.retrade.product.domain.Product;
 import com.retrade.product.dto.ProductCreateRequest;
@@ -15,9 +16,9 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 /**
- * 商品业务接口。
+ * 商品业务接口（同时实现跨模块 {@link ProductApi} 契约，供交易域下单调用）。
  */
-public interface ProductService {
+public interface ProductService extends ProductApi {
 
     // ===== 基础（步骤 5） =====
 

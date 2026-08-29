@@ -1,5 +1,6 @@
 package com.retrade.user.service.impl;
 
+import com.retrade.common.api.dto.AddressSnapshot;
 import com.retrade.common.core.domain.PageVO;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
@@ -94,7 +95,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public UserAddressVO getAddress(Long memberId, Long id) {
+    public UserAddressVO getAddressDetail(Long memberId, Long id) {
         return toAddressVO(requireOwnAddress(memberId, id));
     }
 
@@ -208,6 +209,21 @@ public class UserServiceImpl implements UserService {
             return;
         }
         memberService.updateStatus(userId, status);
+    }
+
+    // ===== 跨模块契约（交易域下单取地址快照） =====
+
+    @Override
+    public AddressSnapshot getAddress(Long addressId, Long userId) {
+        UserAddress address = userAddressService.selectById(addressId, userId);
+        if (address == null) {
+            throw new BizException(ErrorCode.ADDRESS_MISSING);
+        }
+        if (!Objects.equals(address.getUserId(), userId)) {
+            throw new BizException(ErrorCode.ADDRESS_MISSING);
+        }
+        return new AddressSnapshot(address.getReceiver(), address.getPhone(), address.getProvince(),
+                address.getCity(), address.getDistrict(), address.getDetail());
     }
 
     private AdminUserVO toAdminVO(Member member) {

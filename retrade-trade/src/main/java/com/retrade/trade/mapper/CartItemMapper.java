@@ -30,6 +30,9 @@ public interface CartItemMapper {
     @Select("SELECT * FROM cart_item WHERE user_id = #{userId} AND product_id = #{productId} AND deleted = 0")
     CartItem selectByUserAndProduct(@Param("userId") Long userId, @Param("productId") Long productId);
 
+    @Select("SELECT * FROM cart_item WHERE id = #{id} AND deleted = 0")
+    CartItem selectById(@Param("id") Long id);
+
     @Update("UPDATE cart_item SET quantity = #{quantity}, updated_at = NOW(3) WHERE id = #{id} AND deleted = 0")
     int updateQuantity(@Param("id") Long id, @Param("quantity") Integer quantity);
 

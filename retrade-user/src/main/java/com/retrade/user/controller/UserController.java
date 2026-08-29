@@ -70,7 +70,7 @@ public class UserController {
     @GetMapping("/addresses/{id}")
     public Result<UserAddressVO> getAddress(@AuthenticationPrincipal Long memberId,
                                             @PathVariable Long id) {
-        return Result.success(userService.getAddress(memberId, id));
+        return Result.success(userService.getAddressDetail(memberId, id));
     }
 
     /** 新增地址（isDefault=1 时自动顶掉旧默认） */
@@ -78,7 +78,7 @@ public class UserController {
     public Result<UserAddressVO> createAddress(@AuthenticationPrincipal Long memberId,
                                                @RequestBody AddressRequest request) {
         Long newId = userService.createAddress(memberId, request);
-        return Result.success(userService.getAddress(memberId, newId));
+        return Result.success(userService.getAddressDetail(memberId, newId));
     }
 
     /** 更新地址（仅本人） */

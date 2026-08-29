@@ -1,0 +1,205 @@
+package com.retrade.trade.service.impl;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.retrade.common.api.PaymentApi;
+import com.retrade.common.api.ProductApi;
+import com.retrade.common.api.UserApi;
+import com.retrade.common.api.dto.AddressSnapshot;
+import com.retrade.common.core.enums.ErrorCode;
+import com.retrade.common.core.exception.BizException;
+import com.retrade.common.stock.StockLockManager;
+import com.retrade.trade.domain.Order;
+import com.retrade.trade.domain.OrderItem;
+import com.retrade.trade.domain.OrderStatusLog;
+import com.retrade.trade.dto.CreateOrderRequest;
+import com.retrade.trade.dto.CreateOrderResultVO;
+import com.retrade.trade.mapper.OrderItemMapper;
+import com.retrade.trade.mapper.OrderMapper;
+import com.retrade.trade.mapper.OrderStatusLogMapper;
+import com.retrade.trade.service.OrderService;
+import com.retrade.trade.util.OrderNoGenerator;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * 订单业务实现（步骤 3：下单主链路）。
+ *
+ * <p>主链路：幂等键 → 地址归属校验 → 商品在售快照 → 防自买 → Redis 库存预占 →
+ * DB 乐观扣库存 → 写订单+明细+状态日志 → 建支付单 → 释放 Redis 预占。
+ * 真实库存以数据库为准，Redis 预占仅作高并发防超卖闸门（见 {@link StockLockManager}）。</p>
+ */
+@Service
+public class OrderServiceImpl implements OrderService {
+
+    /** BR3：待付款窗口默认 30 分钟 */
+    private static final int EXPIRE_MINUTES = 30;
+    /** 幂等键存活 1 小时（覆盖并发重提 + 完成后重提返回同单） */
+    private static final long IDEM_TTL_SECONDS = 3600L;
+    private static final String IDEM_KEY_PREFIX = "retrade:order:idem:";
+
+    private final OrderMapper orderMapper;
+    private final OrderItemMapper orderItemMapper;
+    private final OrderStatusLogMapper orderStatusLogMapper;
+    private final ProductApi productApi;
+    private final UserApi userApi;
+    private final PaymentApi paymentApi;
+    private final StockLockManager stockLockManager;
+    private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
+
+    public OrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
+                            OrderStatusLogMapper orderStatusLogMapper, ProductApi productApi,
+                            UserApi userApi, PaymentApi paymentApi, StockLockManager stockLockManager,
+                            StringRedisTemplate redisTemplate, ObjectMapper objectMapper) {
+        this.orderMapper = orderMapper;
+        this.orderItemMapper = orderItemMapper;
+        this.orderStatusLogMapper = orderStatusLogMapper;
+        this.productApi = productApi;
+        this.userApi = userApi;
+        this.paymentApi = paymentApi;
+        this.stockLockManager = stockLockManager;
+        this.redisTemplate = redisTemplate;
+        this.objectMapper = objectMapper;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CreateOrderResultVO createOrder(Long memberId, CreateOrderRequest req) {
+        if (req == null || req.getProductId() == null
+                || req.getQuantity() == null || req.getQuantity() <= 0) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "商品或数量非法");
+        }
+        if (req.getAddressId() == null) {
+            throw new BizException(ErrorCode.ADDRESS_MISSING);
+        }
+        if (req.getIdempotencyKey() == null || req.getIdempotencyKey().isBlank()) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "请携带幂等键 idempotencyKey");
+        }
+
+        // 幂等：已完成请求直接返回同一单；进行中请求占用锁
+        String idemKey = IDEM_KEY_PREFIX + req.getIdempotencyKey();
+        String existing = redisTemplate.opsForValue().get(idemKey);
+        if (existing != null && !"PENDING".equals(existing)) {
+            Order prior = orderMapper.selectByOrderNo(existing);
+            if (prior != null) {
+                return toResult(prior, paymentApi.getPaymentNo(prior.getId()));
+            }
+        }
+        Boolean acquired = redisTemplate.opsForValue()
+                .setIfAbsent(idemKey, "PENDING", IDEM_TTL_SECONDS, TimeUnit.SECONDS);
+        if (Boolean.FALSE.equals(acquired)) {
+            throw new BizException(ErrorCode.ORDER_DUP);
+        }
+        try {
+            return doCreate(memberId, req, idemKey);
+        } catch (Exception e) {
+            redisTemplate.delete(idemKey);
+            throw e;
+        }
+    }
+
+    private CreateOrderResultVO doCreate(Long memberId, CreateOrderRequest req, String idemKey) {
+        // 1. 地址归属校验（失败抛 A3007）
+        AddressSnapshot addr = userApi.getAddress(req.getAddressId(), memberId);
+        // 2. 商品在售快照（失败抛 A3004）
+        ProductApi.ProductOrderSnapshot snap = productApi.getOnSaleSnapshot(req.getProductId());
+        // 3. 防自买
+        if (Objects.equals(snap.getSellerId(), memberId)) {
+            throw new BizException(ErrorCode.BIZ_REJECTED, "不能购买自己发布的商品");
+        }
+        // 4. 数量不超库存
+        if (req.getQuantity() > snap.getStock()) {
+            throw new BizException(ErrorCode.STOCK_NOT_ENOUGH_ORDER);
+        }
+
+        String orderNo = OrderNoGenerator.next();
+        // 5. Redis 库存预占（高并发闸门）
+        stockLockManager.ensureStock(req.getProductId(), snap.getStock());
+        boolean locked = stockLockManager.lock(req.getProductId(), req.getQuantity(), orderNo, EXPIRE_MINUTES * 60L);
+        if (!locked) {
+            throw new BizException(ErrorCode.STOCK_NOT_ENOUGH_ORDER);
+        }
+        // 6. DB 乐观扣库存（真实占用）
+        int rows = productApi.decrementStock(req.getProductId(), req.getQuantity());
+        if (rows <= 0) {
+            stockLockManager.unlock(req.getProductId(), orderNo); // 还原 Redis 镜像
+            throw new BizException(ErrorCode.STOCK_NOT_ENOUGH_ORDER);
+        }
+
+        // 7. 写订单 + 明细 + 状态日志
+        BigDecimal amount = snap.getPrice().multiply(BigDecimal.valueOf(req.getQuantity()))
+                .setScale(2, RoundingMode.HALF_UP);
+        LocalDateTime now = LocalDateTime.now();
+        Order order = new Order();
+        order.setOrderNo(orderNo);
+        order.setBuyerId(memberId);
+        order.setSellerId(snap.getSellerId());
+        order.setProductId(req.getProductId());
+        order.setQuantity(req.getQuantity());
+        order.setAmount(amount);
+        order.setStatus(0); // 0 待付款
+        order.setAddressSnapshot(toJson(addr));
+        order.setPaidAt(null);
+        order.setExpireAt(now.plusMinutes(EXPIRE_MINUTES));
+        order.setFinishedAt(null);
+        order.setDeleted(0);
+        order.setCreatedAt(now);
+        order.setUpdatedAt(now);
+        orderMapper.insert(order);
+
+        OrderItem item = new OrderItem();
+        item.setOrderId(order.getId());
+        item.setProductId(req.getProductId());
+        item.setTitle(snap.getTitle());
+        item.setPrice(snap.getPrice());
+        item.setQuantity(req.getQuantity());
+        item.setCoverImage(snap.getCoverImage());
+        item.setDeleted(0);
+        item.setCreatedAt(now);
+        item.setUpdatedAt(now);
+        orderItemMapper.insert(item);
+
+        OrderStatusLog log = new OrderStatusLog();
+        log.setOrderId(order.getId());
+        log.setFromStatus(null);
+        log.setToStatus(0);
+        log.setOperator("buyer");
+        log.setRemark("创建订单");
+        log.setDeleted(0);
+        log.setCreatedAt(now);
+        log.setUpdatedAt(now);
+        orderStatusLogMapper.insert(log);
+
+        // 8. 建支付单（channel=sandbox）
+        String paymentNo = paymentApi.createPayment(order.getId(), orderNo, memberId, amount);
+
+        // 9. 释放 Redis 预占（DB 库存已是真实占用）
+        stockLockManager.unlock(req.getProductId(), orderNo);
+
+        // 10. 标记幂等键为已完成
+        redisTemplate.opsForValue().set(idemKey, orderNo, IDEM_TTL_SECONDS, TimeUnit.SECONDS);
+
+        return new CreateOrderResultVO(order.getId(), orderNo, amount, paymentNo, order.getExpireAt());
+    }
+
+    private String toJson(AddressSnapshot addr) {
+        try {
+            return objectMapper.writeValueAsString(addr);
+        } catch (JsonProcessingException e) {
+            throw new BizException(ErrorCode.SERVER_ERROR, "地址快照序列化失败");
+        }
+    }
+
+    private CreateOrderResultVO toResult(Order order, String paymentNo) {
+        return new CreateOrderResultVO(order.getId(), order.getOrderNo(), order.getAmount(),
+                paymentNo, order.getExpireAt());
+    }
+}

@@ -49,6 +49,20 @@ public class StockLockManager {
     }
 
     /**
+     * 播种 Redis 库存镜像（仅当 key 不存在时），避免 {@link #lock} 因 stock=nil 永远返回「库存不足」。
+     *
+     * <p>真实库存以数据库为准，Redis 镜像只是高并发预占闸门；下单前用 DB 当前库存刷新一次即可。
+     * 使用 {@code setIfAbsent} 保证并发下只播种一次，不覆盖已被其他订单扣减后的值。</p>
+     *
+     * @param skuId 商品/库存单元 id（本期即 product.id）
+     * @param stock 数据库当前可用库存
+     */
+    public void ensureStock(Long skuId, int stock) {
+        String stockKey = String.format(STOCK_KEY, skuId);
+        redisTemplate.opsForValue().setIfAbsent(stockKey, String.valueOf(stock));
+    }
+
+    /**
      * 锁定库存（下单时调用）。
      *
      * @return true=锁定成功；false=已占用或库存不足

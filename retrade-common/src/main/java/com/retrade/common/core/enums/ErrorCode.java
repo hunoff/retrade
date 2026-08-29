@@ -51,6 +51,8 @@ public enum ErrorCode {
     ORDER_NOT_FOUND("A3001", "订单不存在", 404),
     ORDER_NOT_OWNER("A3002", "非本人订单", 403),
     ORDER_STATE_ILLEGAL("A3003", "订单状态非法（不可执行该操作）", 409),
+    PRODUCT_NOT_BUYABLE("A3004", "商品不可购买（非在售/已下架）", 409),
+    STOCK_NOT_ENOUGH_ORDER("A3005", "库存不足，无法下单", 409),
     ORDER_DUP("A3006", "重复下单（幂等拦截）", 409),
     ADDRESS_MISSING("A3007", "收货地址缺失/非本人", 400),
 

@@ -1,0 +1,31 @@
+package com.retrade.trade.controller;
+
+import com.retrade.common.core.domain.Result;
+import com.retrade.trade.dto.CreateOrderRequest;
+import com.retrade.trade.dto.CreateOrderResultVO;
+import com.retrade.trade.service.OrderService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 订单接口（C 端，须登录）。
+ */
+@RestController
+@RequestMapping("/api/v1/orders")
+public class OrderController {
+
+    private final OrderService orderService;
+
+    public OrderController(OrderService orderService) {
+        this.orderService = orderService;
+    }
+
+    @PostMapping
+    public Result<CreateOrderResultVO> create(@AuthenticationPrincipal Long memberId,
+                                               @RequestBody CreateOrderRequest req) {
+        return Result.success(orderService.createOrder(memberId, req));
+    }
+}

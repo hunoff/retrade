@@ -1,5 +1,6 @@
 package com.retrade.product.service.impl;
 
+import com.retrade.common.api.ProductApi;
 import com.retrade.common.core.domain.PageVO;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
@@ -319,6 +320,40 @@ public class ProductServiceImpl implements ProductService {
             case "off_shelf" -> ProductEvent.OFF_SHELF;
             default -> throw new BizException(ErrorCode.AUDIT_ACTION_INVALID);
         };
+    }
+
+    // ===== 跨模块契约（交易域下单调用） =====
+
+    @Override
+    public ProductApi.ProductOrderSnapshot getOnSaleSnapshot(Long productId) {
+        Product product = productMapper.selectOnSaleById(productId);
+        if (product == null) {
+            // 不存在或非在售统一按「不可购买」处理
+            throw new BizException(ErrorCode.PRODUCT_NOT_BUYABLE);
+        }
+        int stock = product.getStock() == null ? 0 : product.getStock();
+        return new ProductApi.ProductOrderSnapshot(
+                product.getId(), product.getSellerId(), product.getTitle(),
+                product.getPrice(), product.getCoverImage(), stock);
+    }
+
+    @Override
+    public ProductSummary getSummary(Long productId) {
+        Product product = productMapper.selectById(productId);
+        if (product == null) {
+            return null;
+        }
+        int stock = product.getStock() == null ? 0 : product.getStock();
+        return new ProductApi.ProductSummary(product.getId(), product.getSellerId(), product.getTitle(),
+                product.getPrice(), product.getCoverImage(), product.getStatus(), stock);
+    }
+
+    @Override
+    public int decrementStock(Long productId, int quantity) {
+        if (quantity <= 0) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "购买数量须大于 0");
+        }
+        return productMapper.decrementStock(productId, quantity);
     }
 
     // ===== 私有辅助 =====

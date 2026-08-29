@@ -26,6 +26,19 @@ public interface ProductMapper {
     @Select("SELECT * FROM product WHERE id = #{id} AND deleted = 0")
     Product selectById(@Param("id") Long id);
 
+    /** 仅当在售（status=2）时返回，供下单校验 */
+    @Select("SELECT * FROM product WHERE id = #{id} AND status = 2 AND deleted = 0")
+    Product selectOnSaleById(@Param("id") Long id);
+
+    /**
+     * 乐观锁扣减库存：仅当 status=2 且库存充足时成功。
+     *
+     * @return 受影响行数；0 表示库存不足或非在售
+     */
+    @Update("UPDATE product SET stock = stock - #{quantity}, updated_at = NOW(3) "
+            + "WHERE id = #{productId} AND status = 2 AND deleted = 0 AND stock >= #{quantity}")
+    int decrementStock(@Param("productId") Long productId, @Param("quantity") int quantity);
+
     @Select("SELECT * FROM product WHERE seller_id = #{sellerId} AND deleted = 0 ORDER BY id DESC")
     List<Product> selectBySellerId(@Param("sellerId") Long sellerId);
 
