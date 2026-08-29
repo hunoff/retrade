@@ -1,6 +1,8 @@
 package com.retrade.user.service;
 
+import com.retrade.common.core.domain.PageVO;
 import com.retrade.user.dto.AddressRequest;
+import com.retrade.user.dto.AdminUserVO;
 import com.retrade.user.dto.CreditVO;
 import com.retrade.user.dto.UpdateProfileRequest;
 import com.retrade.user.dto.UserAddressVO;
@@ -48,4 +50,21 @@ public interface UserService {
 
     /** 当前信用分 + 流水（M1 流水固定为空列表） */
     CreditVO getCredit(Long memberId);
+
+    // ===== 后台管理员接口（步骤 7） =====
+
+    /**
+     * 后台用户分页列表（脱敏）。
+     *
+     * @param adminId 操作者（M1 暂为 memberId，M4 改接 sys_user 管理员）
+     * @param page    从 1 开始；size 上限 100
+     * @param keyword 用户名/昵称/手机号模糊匹配（可空）
+     * @param status  状态过滤 0 禁用 / 1 正常（可空）
+     */
+    PageVO<AdminUserVO> listUsers(Long adminId, int page, int size, String keyword, Integer status);
+
+    /**
+     * 封禁 / 解禁用户（status：0 禁用 / 1 正常）。幂等：状态相同直接返回。禁止操作自己。
+     */
+    void updateUserStatus(Long adminId, Long userId, int status);
 }

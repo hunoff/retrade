@@ -5,6 +5,8 @@ import com.retrade.user.mapper.MemberMapper;
 import com.retrade.user.service.MemberService;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 /**
  * 平台用户业务实现。
  */
@@ -76,5 +78,15 @@ public class MemberServiceImpl implements MemberService {
     @Override
     public int touchLastLogin(Long id) {
         return memberMapper.touchLastLogin(id);
+    }
+
+    @Override
+    public List<Member> selectPage(int offset, int size, String keyword, Integer status) {
+        return memberMapper.selectPage(offset, size, keyword, status);
+    }
+
+    @Override
+    public long countByCondition(String keyword, Integer status) {
+        return memberMapper.countByCondition(keyword, status);
     }
 }

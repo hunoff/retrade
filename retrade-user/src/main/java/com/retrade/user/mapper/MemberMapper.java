@@ -2,6 +2,8 @@ package com.retrade.user.mapper;
 
 import com.retrade.user.domain.Member;
 import org.apache.ibatis.annotations.Insert;
+
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
@@ -53,6 +55,30 @@ public interface MemberMapper {
 
     @Update("UPDATE member SET last_login_at = NOW(3), updated_at = NOW(3) WHERE id = #{id}")
     int touchLastLogin(@Param("id") Long id);
+
+    /**
+     * 后台用户分页查询（步骤 7）：按 id 倒序，支持关键字（用户名/昵称/手机号）与状态过滤。
+     */
+    @Select("<script>SELECT * FROM member WHERE deleted = 0"
+            + "<if test='keyword != null and keyword != \"\"'>"
+            + " AND (username LIKE CONCAT('%', #{keyword}, '%')"
+            + " OR nickname LIKE CONCAT('%', #{keyword}, '%')"
+            + " OR phone LIKE CONCAT('%', #{keyword}, '%'))</if>"
+            + "<if test='status != null'> AND status = #{status}</if>"
+            + " ORDER BY id DESC LIMIT #{offset}, #{size}</script>")
+    List<Member> selectPage(@Param("offset") int offset,
+                            @Param("size") int size,
+                            @Param("keyword") String keyword,
+                            @Param("status") Integer status);
+
+    /** 后台用户分页计数（与 {@link #selectPage} 同过滤条件） */
+    @Select("<script>SELECT COUNT(1) FROM member WHERE deleted = 0"
+            + "<if test='keyword != null and keyword != \"\"'>"
+            + " AND (username LIKE CONCAT('%', #{keyword}, '%')"
+            + " OR nickname LIKE CONCAT('%', #{keyword}, '%')"
+            + " OR phone LIKE CONCAT('%', #{keyword}, '%'))</if>"
+            + "<if test='status != null'> AND status = #{status}</if></script>")
+    long countByCondition(@Param("keyword") String keyword, @Param("status") Integer status);
 
     /**
      * 资料更新（PATCH /users/me）：仅更新非空字段，且始终刷新 updated_at。

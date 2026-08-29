@@ -34,6 +34,7 @@ public enum ErrorCode {
     ACCOUNT_OR_PWD_ERROR("A1005", "账号或密码错误", 400),
     REFRESH_TOKEN_INVALID("A1006", "刷新令牌无效/过期", 401),
     ADDRESS_INVALID("A1007", "地址不存在或非本人", 400),
+    USER_STATUS_INVALID("A1008", "用户状态仅可为 0(禁用) 或 1(正常)", 400),
 
     // ===== 商品 / 类目 / 库存（A2xxx） =====
     PRODUCT_NOT_FOUND("A2001", "商品不存在", 404),
@@ -43,6 +44,8 @@ public enum ErrorCode {
     CATEGORY_NOT_FOUND("A2005", "类目不存在", 404),
     PRODUCT_ILLEGAL("A2006", "标题/价格不合规（敏感词/≤0）", 400),
     STOCK_NOT_ENOUGH("A2007", "库存不足/已售罄", 409),
+    AUDIT_REASON_REQUIRED("A2008", "封禁商品必须填写违规原因", 400),
+    AUDIT_ACTION_INVALID("A2009", "审核动作仅可为 approve/reject/ban/off_shelf", 400),
 
     // ===== 订单 / 购物车 / 收货地址（A3xxx） =====
     ORDER_NOT_FOUND("A3001", "订单不存在", 404),

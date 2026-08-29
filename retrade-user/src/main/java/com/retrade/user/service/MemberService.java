@@ -2,6 +2,8 @@ package com.retrade.user.service;
 
 import com.retrade.user.domain.Member;
 
+import java.util.List;
+
 /**
  * 平台用户业务接口。
  *
@@ -35,4 +37,10 @@ public interface MemberService {
 
     /** 更新最近登录时间（供登录成功时调用） */
     int touchLastLogin(Long id);
+
+    /** 后台用户分页（步骤 7）：按 id 倒序，关键字/状态可空 */
+    List<Member> selectPage(int offset, int size, String keyword, Integer status);
+
+    /** 后台用户分页计数（步骤 7） */
+    long countByCondition(String keyword, Integer status);
 }

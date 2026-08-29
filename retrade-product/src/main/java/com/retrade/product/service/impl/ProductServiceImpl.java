@@ -8,7 +8,9 @@ import com.retrade.product.config.ProductProperties;
 import com.retrade.product.domain.Category;
 import com.retrade.product.domain.ConditionLevel;
 import com.retrade.product.domain.Product;
+import com.retrade.product.domain.ProductAuditLog;
 import com.retrade.product.domain.ProductWithSeller;
+import com.retrade.product.dto.AdminAuditResultVO;
 import com.retrade.product.dto.CategoryBriefVO;
 import com.retrade.product.dto.ProductCreateRequest;
 import com.retrade.product.dto.ProductDetailVO;
@@ -17,6 +19,7 @@ import com.retrade.product.dto.ProductQuery;
 import com.retrade.product.dto.ProductUpdateRequest;
 import com.retrade.product.dto.PublishResultVO;
 import com.retrade.product.dto.SellerBriefVO;
+import com.retrade.product.mapper.ProductAuditLogMapper;
 import com.retrade.product.mapper.ProductMapper;
 import com.retrade.product.service.CategoryService;
 import com.retrade.product.service.ProductImageService;
@@ -25,6 +28,7 @@ import com.retrade.product.state.ProductEvent;
 import com.retrade.product.state.ProductStateMachine;
 import com.retrade.product.state.ProductStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
@@ -50,17 +54,20 @@ public class ProductServiceImpl implements ProductService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final ProductMapper productMapper;
+    private final ProductAuditLogMapper auditLogMapper;
     private final ProductImageService productImageService;
     private final CategoryService categoryService;
     private final FileStorageService fileStorageService;
     private final ProductProperties properties;
 
     public ProductServiceImpl(ProductMapper productMapper,
+                              ProductAuditLogMapper auditLogMapper,
                               ProductImageService productImageService,
                               CategoryService categoryService,
                               FileStorageService fileStorageService,
                               ProductProperties properties) {
         this.productMapper = productMapper;
+        this.auditLogMapper = auditLogMapper;
         this.productImageService = productImageService;
         this.categoryService = categoryService;
         this.fileStorageService = fileStorageService;
@@ -270,6 +277,48 @@ public class ProductServiceImpl implements ProductService {
                 .stream()
                 .map(this::toListVO)
                 .toList();
+    }
+
+    // ===== 管理员接口（步骤 7） =====
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public AdminAuditResultVO audit(Long adminId, Long productId, String action, String reason) {
+        ProductEvent event = resolveAuditEvent(action);
+        // 封禁必须填违规原因（BR6 留痕）
+        if (event == ProductEvent.BAN && (reason == null || reason.trim().isEmpty())) {
+            throw new BizException(ErrorCode.AUDIT_REASON_REQUIRED);
+        }
+
+        Product product = requireProduct(productId);
+        // 经状态机校验合法跃迁；非法跃迁抛 A0006（与卖家自发操作共用同一套规则）
+        ProductStatus next = ProductStateMachine.transition(
+                ProductStatus.fromCode(product.getStatus()), event);
+        productMapper.updateStatus(productId, next.getCode());
+
+        // 写审核留痕：状态变更与日志在同一事务，保证可审计
+        ProductAuditLog log = new ProductAuditLog();
+        log.setProductId(productId);
+        log.setAdminId(adminId);
+        log.setAction(action);
+        log.setReason(trimToNull(reason));
+        auditLogMapper.insert(log);
+
+        return new AdminAuditResultVO(productId, action, next.getCode());
+    }
+
+    /** 将审核动作字符串映射为状态机事件；非法动作抛 A2009 */
+    private ProductEvent resolveAuditEvent(String action) {
+        if (action == null || action.trim().isEmpty()) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "审核动作不能为空");
+        }
+        return switch (action.trim()) {
+            case "approve" -> ProductEvent.APPROVE;
+            case "reject" -> ProductEvent.REJECT;
+            case "ban" -> ProductEvent.BAN;
+            case "off_shelf" -> ProductEvent.OFF_SHELF;
+            default -> throw new BizException(ErrorCode.AUDIT_ACTION_INVALID);
+        };
     }
 
     // ===== 私有辅助 =====

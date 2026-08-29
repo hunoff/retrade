@@ -8,6 +8,7 @@ import com.retrade.product.dto.ProductListVO;
 import com.retrade.product.dto.ProductQuery;
 import com.retrade.product.dto.ProductUpdateRequest;
 import com.retrade.product.dto.PublishResultVO;
+import com.retrade.product.dto.AdminAuditResultVO;
 import com.retrade.product.state.ProductEvent;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -70,4 +71,17 @@ public interface ProductService {
 
     /** 相关推荐：同卖家或同类目的在售商品 */
     List<ProductListVO> related(Long id);
+
+    // ===== 管理员接口（步骤 7） =====
+
+    /**
+     * 管理员审核/封禁商品：经状态机校验合法跃迁后变更状态，并写 {@code product_audit_log}（BR6 留痕）。
+     *
+     * <p>action 映射：approve→APPROVE / reject→REJECT / ban→BAN / off_shelf→OFF_SHELF；
+     * ban 必须带 reason。非法跃迁由状态机抛 A0006。</p>
+     *
+     * @param adminId 操作者（M1 暂为 C2C 登录态 memberId，M4 改接 RuoYi sys_user 管理员）
+     * @return 审核后视图（含新状态）
+     */
+    AdminAuditResultVO audit(Long adminId, Long productId, String action, String reason);
 }

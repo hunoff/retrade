@@ -1,11 +1,13 @@
 package com.retrade.user.service.impl;
 
+import com.retrade.common.core.domain.PageVO;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
 import com.retrade.common.storage.FileStorageService;
 import com.retrade.user.domain.Member;
 import com.retrade.user.domain.UserAddress;
 import com.retrade.user.dto.AddressRequest;
+import com.retrade.user.dto.AdminUserVO;
 import com.retrade.user.dto.CreditVO;
 import com.retrade.user.dto.UpdateProfileRequest;
 import com.retrade.user.dto.UserAddressVO;
@@ -171,6 +173,57 @@ public class UserServiceImpl implements UserService {
         Member member = requireMember(memberId);
         // user_credit_log 在 P1 才流水化，M1 固定返回空列表
         return new CreditVO(member.getCreditScore(), Collections.emptyList());
+    }
+
+    // ===== 后台管理员接口（步骤 7） =====
+
+    @Override
+    public PageVO<AdminUserVO> listUsers(Long adminId, int page, int size, String keyword, Integer status) {
+        if (page < 1) {
+            page = 1;
+        }
+        if (size < 1) {
+            size = 20;
+        }
+        if (size > 100) {
+            size = 100;
+        }
+        long total = memberService.countByCondition(keyword, status);
+        List<Member> rows = memberService.selectPage((page - 1) * size, size, keyword, status);
+        return new PageVO<>(rows.stream().map(this::toAdminVO).toList(), total, page, size);
+    }
+
+    @Override
+    public void updateUserStatus(Long adminId, Long userId, int status) {
+        if (status != 0 && status != 1) {
+            throw new BizException(ErrorCode.USER_STATUS_INVALID);
+        }
+        // 防止管理员误操作自己账号（M1 操作者即 memberId）
+        if (Objects.equals(adminId, userId)) {
+            throw new BizException(ErrorCode.BIZ_REJECTED, "不能操作自己账号的状态");
+        }
+        Member member = requireMember(userId);
+        // 幂等：状态相同直接返回，不产生无效写
+        if (Objects.equals(member.getStatus(), status)) {
+            return;
+        }
+        memberService.updateStatus(userId, status);
+    }
+
+    private AdminUserVO toAdminVO(Member member) {
+        AdminUserVO vo = new AdminUserVO();
+        vo.setId(member.getId());
+        vo.setUsername(member.getUsername());
+        vo.setNickname(member.getNickname());
+        vo.setPhone(MaskUtil.maskPhone(member.getPhone()));
+        vo.setEmail(MaskUtil.maskEmail(member.getEmail()));
+        vo.setRole(member.getRole());
+        vo.setRoleText(member.getRole() != null && member.getRole() == 1 ? "认证商家" : "普通用户");
+        vo.setStatus(member.getStatus());
+        vo.setStatusText(member.getStatus() != null && member.getStatus() == 1 ? "正常" : "禁用");
+        vo.setCreditScore(member.getCreditScore());
+        vo.setCreatedAt(member.getCreatedAt());
+        return vo;
     }
 
     // ===== 私有辅助 =====
