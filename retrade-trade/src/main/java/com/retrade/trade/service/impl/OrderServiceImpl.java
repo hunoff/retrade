@@ -15,6 +15,7 @@ import com.retrade.common.stock.StockLockManager;
 import com.retrade.trade.domain.Order;
 import com.retrade.trade.domain.OrderItem;
 import com.retrade.trade.domain.OrderStatusLog;
+import com.retrade.trade.dto.CancelOrderResultVO;
 import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
 import com.retrade.trade.dto.CreateOrderResultVO;
@@ -25,6 +26,7 @@ import com.retrade.trade.service.OrderService;
 import com.retrade.trade.util.OrderNoGenerator;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -251,5 +253,71 @@ public class OrderServiceImpl implements OrderService {
         // BR1 担保打款：把托管资金结算给卖家，并写 wallet_transactions 账本
         paymentApi.settle(orderId, order.getSellerId(), order.getAmount());
         return new ConfirmReceiveResultVO(orderId, order.getOrderNo(), target, now);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CancelOrderResultVO cancel(Long memberId, Long orderId) {
+        if (orderId == null) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "orderId 必填");
+        }
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BizException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        if (!Objects.equals(order.getBuyerId(), memberId)) {
+            throw new BizException(ErrorCode.ORDER_NOT_OWNER);
+        }
+        return doCancel(order, "buyer", "买家取消订单");
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
+    public void cancelExpired(Long orderId) {
+        if (orderId == null) {
+            return;
+        }
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            return;
+        }
+        doCancel(order, "system", "超时未支付自动取消");
+    }
+
+    /**
+     * 取消核心逻辑（买家取消 / 系统超时共用）。
+     *
+     * <p>仅 {@code PENDING_PAYMENT(0)} 态可取消：状态机 {@code PENDING_PAYMENT --CANCEL--> CANCELLED(4)}，
+     * 写订单状态日志，并调用 {@code ProductApi.restoreStock} 释放先前扣减的库存（BR3）。
+     * 幂等：已取消订单直接跳过；其余非待付款态抛 ORDER_STATE_ILLEGAL。</p>
+     */
+    private CancelOrderResultVO doCancel(Order order, String operator, String remark) {
+        int current = order.getStatus();
+        if (current == OrderStatus.CANCELLED.ordinal()) {
+            // 已取消：幂等跳过
+            return new CancelOrderResultVO(order.getId(), order.getOrderNo(), current);
+        }
+        if (current != OrderStatus.PENDING_PAYMENT.ordinal()) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, "仅待付款订单可取消");
+        }
+        int target = OrderStateMachine.transition(OrderStatus.PENDING_PAYMENT, OrderEvent.CANCEL).ordinal();
+        int rows = orderMapper.updateStatus(order.getId(), target);
+        if (rows <= 0) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, "订单状态更新失败");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        OrderStatusLog log = new OrderStatusLog();
+        log.setOrderId(order.getId());
+        log.setFromStatus(current);
+        log.setToStatus(target);
+        log.setOperator(operator);
+        log.setRemark(remark);
+        log.setDeleted(0);
+        log.setCreatedAt(now);
+        log.setUpdatedAt(now);
+        orderStatusLogMapper.insert(log);
+        // BR3 释放库存：把下单时扣减的库存还给商品（DB 增量 + 刷新 Redis 镜像）
+        productApi.restoreStock(order.getProductId(), order.getQuantity());
+        return new CancelOrderResultVO(order.getId(), order.getOrderNo(), target);
     }
 }

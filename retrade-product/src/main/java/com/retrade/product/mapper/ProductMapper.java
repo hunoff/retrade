@@ -39,6 +39,16 @@ public interface ProductMapper {
             + "WHERE id = #{productId} AND status = 2 AND deleted = 0 AND stock >= #{quantity}")
     int decrementStock(@Param("productId") Long productId, @Param("quantity") int quantity);
 
+    /**
+     * 恢复库存：无条件增量回加（{@code stock = stock + quantity}），用于取消 / 超时释放 / 退款。
+     * 不限定 status（封禁/下架商品取消其占用也应归还库存），不做乐观锁校验。
+     *
+     * @return 受影响行数（恒 ≥0）
+     */
+    @Update("UPDATE product SET stock = stock + #{quantity}, updated_at = NOW(3) "
+            + "WHERE id = #{productId} AND deleted = 0")
+    int restoreStock(@Param("productId") Long productId, @Param("quantity") int quantity);
+
     @Select("SELECT * FROM product WHERE seller_id = #{sellerId} AND deleted = 0 ORDER BY id DESC")
     List<Product> selectBySellerId(@Param("sellerId") Long sellerId);
 

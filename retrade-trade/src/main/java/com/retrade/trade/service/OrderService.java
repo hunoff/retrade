@@ -1,5 +1,6 @@
 package com.retrade.trade.service;
 
+import com.retrade.trade.dto.CancelOrderResultVO;
 import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
 import com.retrade.trade.dto.CreateOrderResultVO;
@@ -27,4 +28,26 @@ public interface OrderService {
      * @param orderId  订单主键
      */
     ConfirmReceiveResultVO confirmReceive(Long memberId, Long orderId);
+
+    /**
+     * 买家取消本人待付款订单（步骤 6）。
+     *
+     * <p>仅 {@code PENDING_PAYMENT(0)} 态可取消：经状态机校验 {@code PENDING_PAYMENT --CANCEL--> CANCELLED(4)}，
+     * 写订单状态日志，并调用 {@code ProductApi.restoreStock} 释放先前扣减的库存（BR3）。
+     * 非买家本人 / 非待付款态均抛错。已取消订单重复取消幂等返回。</p>
+     *
+     * @param memberId 当前登录买家 member.id
+     * @param orderId  订单主键
+     */
+    CancelOrderResultVO cancel(Long memberId, Long orderId);
+
+    /**
+     * 系统超时取消（步骤 6，供 {@code @Scheduled} 调度器调用）。
+     *
+     * <p>不校验归属：扫描到的待付款且已过期的订单由系统自动取消，逻辑同 {@link #cancel}。
+     * 幂等：已取消订单直接跳过。</p>
+     *
+     * @param orderId 订单主键
+     */
+    void cancelExpired(Long orderId);
 }

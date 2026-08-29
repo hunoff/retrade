@@ -1,6 +1,7 @@
 package com.retrade.trade.controller;
 
 import com.retrade.common.core.domain.Result;
+import com.retrade.trade.dto.CancelOrderResultVO;
 import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
 import com.retrade.trade.dto.CreateOrderResultVO;
@@ -35,5 +36,11 @@ public class OrderController {
     public Result<ConfirmReceiveResultVO> confirmReceive(@AuthenticationPrincipal Long memberId,
                                                           @PathVariable("orderId") Long orderId) {
         return Result.success(orderService.confirmReceive(memberId, orderId));
+    }
+
+    @PostMapping("/{orderId}/cancel")
+    public Result<CancelOrderResultVO> cancel(@AuthenticationPrincipal Long memberId,
+                                               @PathVariable("orderId") Long orderId) {
+        return Result.success(orderService.cancel(memberId, orderId));
     }
 }

@@ -63,6 +63,21 @@ public class StockLockManager {
     }
 
     /**
+     * 覆盖式刷新 Redis 库存镜像（取消 / 超时释放 / 退款归还库存后调用）。
+     *
+     * <p>与 {@link #ensureStock} 的 {@code setIfAbsent} 不同，本方法无条件覆盖现有镜像，
+     * 使镜像与数据库在归还库存后重新对齐，避免预占闸门长期读到陈旧（偏高）值。
+     * 真实库存仍以数据库为准，本方法仅刷新高并发预占闸门。</p>
+     *
+     * @param skuId 商品/库存单元 id（本期即 product.id）
+     * @param stock 数据库当前可用库存
+     */
+    public void setStock(Long skuId, int stock) {
+        String stockKey = String.format(STOCK_KEY, skuId);
+        redisTemplate.opsForValue().set(stockKey, String.valueOf(stock));
+    }
+
+    /**
      * 锁定库存（下单时调用）。
      *
      * @return true=锁定成功；false=已占用或库存不足

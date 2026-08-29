@@ -38,6 +38,19 @@ public interface ProductApi {
      */
     int decrementStock(Long productId, int quantity);
 
+    /**
+     * 恢复库存（取消 / 超时释放 / 退款时调用）。
+     *
+     * <p>无乐观锁、纯增量回加（{@code stock = stock + quantity}），供交易域在订单取消、
+     * 未支付超时、售后退款时把先前扣减的库存还给商品。配合 {@code StockLockManager.ensureStock}
+     * 重新刷新 Redis 镜像，使后续下单预占看到正确库存。</p>
+     *
+     * @param productId 商品 id
+     * @param quantity  恢复数量（>0）
+     * @return 受影响行数（恒 ≥0）
+     */
+    int restoreStock(Long productId, int quantity);
+
     /** 下单快照：在售校验通过后的商品关键信息 + 当前库存 */
     class ProductOrderSnapshot {
         public Long productId;

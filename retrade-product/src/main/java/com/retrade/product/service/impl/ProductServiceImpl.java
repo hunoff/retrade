@@ -4,6 +4,7 @@ import com.retrade.common.api.ProductApi;
 import com.retrade.common.core.domain.PageVO;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
+import com.retrade.common.stock.StockLockManager;
 import com.retrade.common.storage.FileStorageService;
 import com.retrade.product.config.ProductProperties;
 import com.retrade.product.domain.Category;
@@ -60,19 +61,22 @@ public class ProductServiceImpl implements ProductService {
     private final CategoryService categoryService;
     private final FileStorageService fileStorageService;
     private final ProductProperties properties;
+    private final StockLockManager stockLockManager;
 
     public ProductServiceImpl(ProductMapper productMapper,
                               ProductAuditLogMapper auditLogMapper,
                               ProductImageService productImageService,
                               CategoryService categoryService,
                               FileStorageService fileStorageService,
-                              ProductProperties properties) {
+                              ProductProperties properties,
+                              StockLockManager stockLockManager) {
         this.productMapper = productMapper;
         this.auditLogMapper = auditLogMapper;
         this.productImageService = productImageService;
         this.categoryService = categoryService;
         this.fileStorageService = fileStorageService;
         this.properties = properties;
+        this.stockLockManager = stockLockManager;
     }
 
     // ===== 基础（步骤 5） =====
@@ -354,6 +358,19 @@ public class ProductServiceImpl implements ProductService {
             throw new BizException(ErrorCode.PARAM_INVALID, "购买数量须大于 0");
         }
         return productMapper.decrementStock(productId, quantity);
+    }
+
+    @Override
+    public int restoreStock(Long productId, int quantity) {
+        if (quantity <= 0) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "恢复数量须大于 0");
+        }
+        int rows = productMapper.restoreStock(productId, quantity);
+        // 同步刷新 Redis 库存镜像，使后续下单预占看到正确库存（覆盖 ensureStock 的 setIfAbsent 局限）
+        Product product = productMapper.selectById(productId);
+        int stock = product == null || product.getStock() == null ? 0 : product.getStock();
+        stockLockManager.setStock(productId, stock);
+        return rows;
     }
 
     // ===== 私有辅助 =====
