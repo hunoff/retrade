@@ -1,6 +1,8 @@
 import { createWebHistory, createRouter } from 'vue-router'
 /* Layout */
 import Layout from '@/layout'
+/* 闲转 C 端布局：GlobalNav + 内容区，区别于 RuoYi 后台的侧边栏布局 */
+import ShopLayout from '@/layout/ShopLayout'
 
 /**
  * Note: 路由配置项
@@ -26,6 +28,43 @@ import Layout from '@/layout'
 
 // 公共路由
 export const constantRoutes = [
+  // 闲转 C 端（买家/卖家前台）：根路径 / 归属 C 端首页，RuoYi 后台首页仍是 /index
+  {
+    path: '/',
+    component: ShopLayout,
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/shop/home/index'),
+        name: 'ShopHome',
+        meta: { title: '闲转' }
+      },
+      {
+        path: 'product/:id',
+        component: () => import('@/views/shop/product/detail'),
+        name: 'ProductDetail',
+        meta: { title: '商品详情' }
+      },
+      {
+        path: 'publish',
+        component: () => import('@/views/shop/publish/index'),
+        name: 'Publish',
+        meta: { title: '发布商品' }
+      },
+      {
+        path: 'orders',
+        component: () => import('@/views/shop/orders/index'),
+        name: 'Orders',
+        meta: { title: '我的订单' }
+      },
+      {
+        path: 'messages',
+        component: () => import('@/views/shop/messages/index'),
+        name: 'Messages',
+        meta: { title: '消息' }
+      }
+    ]
+  },
   {
     path: '/redirect',
     component: Layout,
@@ -58,7 +97,10 @@ export const constantRoutes = [
     hidden: true
   },
   {
-    path: '',
+    // 原为 path: ''，用于给绝对子路由 /index 套上后台 Layout。
+    // 因 C 端已占用根路径 /，此处改为一个不会被直接访问的父路径，避免与 '/' 产生匹配歧义；
+    // 子路由是绝对路径 /index，故后台首页的渲染结果与改动前完全一致。
+    path: '/admin',
     component: Layout,
     redirect: '/index',
     children: [

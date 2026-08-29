@@ -4,6 +4,8 @@
 @use './sidebar.scss';
 @use './btn.scss';
 @use './ruoyi.scss';
+// 闲转 C 端设计 Token（颜色 / 字体 / 间距 / 圆角 / 布局变量）
+@use './tokens.scss';
 
 /* 闲转品牌色：覆盖 Element Plus 主色（路线图 M0 step 8） */
 :root {

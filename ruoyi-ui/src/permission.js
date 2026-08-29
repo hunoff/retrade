@@ -12,7 +12,19 @@ import usePermissionStore from '@/store/modules/permission'
 
 NProgress.configure({ showSpinner: false })
 
-const whiteList = ['/login', '/register']
+// 免登录白名单：RuoYi 后台登录/注册 + 闲转 C 端页面
+// 说明：C 端目前处于骨架占位阶段，全部放行以便直接预览；
+// 待 C2C 登录页接入（/api/v1/auth/login，闲转自有 JWT）后，
+// /publish、/orders、/messages 需改为校验闲转 accessToken，而不是 RuoYi 后台 token。
+const whiteList = [
+  '/login',
+  '/register',
+  '/',
+  '/product/*',
+  '/publish',
+  '/orders',
+  '/messages'
+]
 
 const isWhiteList = (path) => {
   return whiteList.some(pattern => isPathMatch(pattern, path))
@@ -23,9 +35,10 @@ router.beforeEach(async (to, from) => {
   if (getToken()) {
     to.meta.title && useSettingsStore().setTitle(to.meta.title)
     const isLock = useLockStore().isLock
+    // 已登录时访问 /login：回到后台首页（/ 现在是 C 端首页，不能跳过去）
     if (to.path === '/login') {
       NProgress.done()
-      return { path: '/' }
+      return { path: '/index' }
     }
     if (isWhiteList(to.path)) {
       return true
@@ -56,7 +69,7 @@ router.beforeEach(async (to, from) => {
       } catch (err) {
         await useUserStore().logOut()
         ElMessage.error(err)
-        return { path: '/' }
+        return { path: '/index' }
       }
     }
     return true

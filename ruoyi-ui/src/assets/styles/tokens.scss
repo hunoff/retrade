@@ -1,0 +1,72 @@
+// 闲转（Retrade）C 端设计 Token —— 单一事实来源
+//
+// 说明：
+// - 这里只放「原子变量」，组件样式一律引用变量，不要硬编码色值。
+// - 路线图 M0 step 8 提到的 tailwind.config.ts 未引入：当前工程是 Element Plus + SCSS 技术栈，
+//   再叠一层 Tailwind 会引入新的构建依赖与类名体系，故改用 CSS 自定义变量承载同样的设计约束。
+// - Noto Sans SC 走系统字体回退链（未内置字体文件、未引外链 CDN），离线与内网环境均可正常降级。
+
+:root {
+  // ===== 品牌色 =====
+  --rt-color-primary: #FF5000;
+  --rt-color-primary-hover: #E64800;
+  --rt-color-primary-active: #CC4000;
+  --rt-color-primary-bg: #FFF3ED;
+
+  // ===== 语义色 =====
+  --rt-color-success: #1D9E75;
+  --rt-color-warning: #EF9F27;
+  --rt-color-danger: #E24B4A;
+  --rt-color-info: #378ADD;
+
+  // ===== 文本 =====
+  --rt-text-primary: #1F1F1F;
+  --rt-text-secondary: #5F5E5A;
+  --rt-text-tertiary: #8A8A85;
+  --rt-text-inverse: #FFFFFF;
+
+  // ===== 背景 / 描边 =====
+  --rt-bg-page: #F7F6F3;
+  --rt-bg-surface: #FFFFFF;
+  --rt-bg-surface-muted: #F1EFE8;
+  --rt-border: #E5E3DC;
+  --rt-border-strong: #D3D1C7;
+
+  // ===== 字体 =====
+  --rt-font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC',
+    'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  --rt-font-size-xs: 12px;
+  --rt-font-size-sm: 13px;
+  --rt-font-size-md: 14px;
+  --rt-font-size-lg: 16px;
+  --rt-font-size-xl: 20px;
+  --rt-font-size-2xl: 24px;
+  --rt-line-height: 1.6;
+
+  // ===== 间距（4px 基准） =====
+  --rt-space-1: 4px;
+  --rt-space-2: 8px;
+  --rt-space-3: 12px;
+  --rt-space-4: 16px;
+  --rt-space-5: 24px;
+  --rt-space-6: 32px;
+  --rt-space-7: 48px;
+
+  // ===== 圆角 =====
+  --rt-radius-sm: 4px;
+  --rt-radius-md: 8px;
+  --rt-radius-lg: 12px;
+  --rt-radius-pill: 999px;
+
+  // ===== 布局 =====
+  --rt-nav-height: 60px;
+  --rt-container-width: 1200px;
+}
+
+// 内容容器：C 端页面统一用它做居中限宽
+.rt-container {
+  width: 100%;
+  max-width: var(--rt-container-width);
+  margin: 0 auto;
+  padding: 0 var(--rt-space-4);
+}
