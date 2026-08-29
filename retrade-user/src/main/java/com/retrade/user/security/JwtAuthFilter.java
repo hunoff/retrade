@@ -18,6 +18,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * C2C 用户 JWT 校验过滤器（仅作用于 {@code /api/v1/**}）。
@@ -25,15 +26,19 @@ import java.util.List;
  * <p>流程：
  * <ol>
  *   <li>非 {@code /api/v1/**} 请求直接放行（交给 RuoYi 后台链）；</li>
- *   <li>公开白名单（/api/v1/auth/register|login|refresh|logout）直接放行；</li>
+ *   <li>公开白名单：{@link #PUBLIC_PATHS}（路径全匹配）+ {@link #PUBLIC_GET_PATTERNS}
+ *       （GET + 路径模式，支持 {@code {var}} 单段匹配）；</li>
  *   <li>其余请求取 {@code Authorization: Bearer <token>}，校验通过后把 memberId 注入
  *       {@code SecurityContext}（principal=Long memberId）与 {@code request.setAttribute("memberId", ...)}；
  *       校验失败则直接写 401 + 统一 {@link Result} JSON，不再放行。</li>
  * </ol>
  * 由 {@code RetradeUserSecurityConfig} 的 {@code @Order(1)} 安全链注册，与 RuoYi 后台登录共存。
+ *
+ * <p>公开读接口必须同时限定方法（GET），否则 {@code POST /products} 这类写操作也会被放行。</p>
  */
 public class JwtAuthFilter extends OncePerRequestFilter {
 
+    /** 公开路径（全匹配，不限方法：认证端点与类目树均为只读语义的 POST/GET） */
     private static final List<String> PUBLIC_PATHS = List.of(
             "/api/v1/auth/register",
             "/api/v1/auth/login",
@@ -41,6 +46,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             "/api/v1/auth/logout",
             // 公开读接口：类目树（P0 契约 §4.10）
             "/api/v1/categories");
+
+    /**
+     * 公开读接口（GET + 路径模式）。{@code {xxx}} 匹配单个路径段。
+     * 商品列表/详情/推荐、某卖家在售 —— P0 契约 §4.1 / §4.2 / §4.8 / §4.9。
+     */
+    private static final List<Pattern> PUBLIC_GET_PATTERNS =
+            List.of("/api/v1/products",
+                    "/api/v1/products/{id}",
+                    "/api/v1/products/{id}/related",
+                    "/api/v1/users/{sellerId}/products")
+                    .stream()
+                    .map(JwtAuthFilter::compile)
+                    .toList();
 
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
@@ -60,6 +78,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             return;
         }
         if (PUBLIC_PATHS.contains(path)) {
+            chain.doFilter(request, response);
+            return;
+        }
+        if (isPublicGet(request, path)) {
             chain.doFilter(request, response);
             return;
         }
@@ -95,5 +117,37 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         response.setCharacterEncoding("UTF-8");
         objectMapper.writeValue(response.getWriter(),
                 Result.error(ErrorCode.UNAUTHORIZED));
+    }
+
+    /** 公开读接口：限定 GET 方法 + 路径模式匹配 */
+    private boolean isPublicGet(HttpServletRequest request, String path) {
+        if (!"GET".equalsIgnoreCase(request.getMethod())) {
+            return false;
+        }
+        for (Pattern pattern : PUBLIC_GET_PATTERNS) {
+            if (pattern.matcher(path).matches()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 把 {@code {var}} 占位符编译成单段正则；其余字符按字面量处理 */
+    private static Pattern compile(String pattern) {
+        StringBuilder regex = new StringBuilder("^");
+        int i = 0;
+        while (i < pattern.length()) {
+            char c = pattern.charAt(i);
+            if (c == '{') {
+                int end = pattern.indexOf('}', i);
+                // 占位符整体替换为 [^/]+（匹配单个路径段）
+                regex.append("[^/]+");
+                i = end < 0 ? pattern.length() : end + 1;
+            } else {
+                regex.append(c);
+                i++;
+            }
+        }
+        return Pattern.compile(regex.append('$').toString());
     }
 }

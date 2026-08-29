@@ -29,5 +29,9 @@
             <groupId>com.retrade</groupId>
             <artifactId>retrade-common</artifactId>
         </dependency>
+        <!-- 说明：列表/详情的卖家概要（nickname/avatar/creditScore）由 ProductWithSeller 的
+             SQL JOIN member 一次取回，因此本模块不依赖 retrade-user，保持模块间无代码耦合。
+             跨表 JOIN 属于同一库内的读模型组装，若将来拆微服务再改为接口调用。 -->
+        <!-- MinIO 文件存储由 retrade-common 提供（FileStorageService），此处不重复声明 -->
     </dependencies>
 </project>

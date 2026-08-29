@@ -1,6 +1,8 @@
 package com.retrade.product.mapper;
 
 import com.retrade.product.domain.Product;
+import com.retrade.product.domain.ProductWithSeller;
+import com.retrade.product.dto.ProductQuery;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
@@ -15,6 +17,8 @@ import java.util.List;
  *
  * <p>注意：{@code status} 不通过 {@link #updateById(Product)} 修改，统一走
  * {@link #updateStatus(Long, Integer)}，由 {@code ProductStateMachine} 校验后调用。</p>
+ *
+ * <p>列表/详情的排序用 {@code <choose>} 静态分支映射，不会把 {@code sort} 入参拼进 SQL。</p>
  */
 @Mapper
 public interface ProductMapper {
@@ -50,4 +54,73 @@ public interface ProductMapper {
     /** Redis 浏览量计数回写（直接覆盖为给定值） */
     @Update("UPDATE product SET view_count = #{viewCount}, updated_at = NOW(3) WHERE id = #{id} AND deleted = 0")
     int updateViewCount(@Param("id") Long id, @Param("viewCount") Integer viewCount);
+
+    // ===== 读模型：列表 / 详情（JOIN member 取卖家概要）=====
+
+    @Select("SELECT p.*, m.nickname AS seller_nickname, m.avatar AS seller_avatar, "
+            + "m.credit_score AS seller_credit_score "
+            + "FROM product p LEFT JOIN member m ON m.id = p.seller_id "
+            + "WHERE p.id = #{id} AND p.deleted = 0")
+    ProductWithSeller selectWithSellerById(@Param("id") Long id);
+
+    @Select("<script>SELECT p.*, m.nickname AS seller_nickname, m.avatar AS seller_avatar, "
+            + "m.credit_score AS seller_credit_score "
+            + "FROM product p LEFT JOIN member m ON m.id = p.seller_id "
+            + "WHERE p.deleted = 0 AND p.status = 2 "
+            + "<if test='q.categoryId != null'>AND p.category_id = #{q.categoryId}</if>"
+            + "<if test='q.sellerId != null'>AND p.seller_id = #{q.sellerId}</if>"
+            + "<if test='q.conditionLevel != null'>AND p.condition_level = #{q.conditionLevel}</if>"
+            + "<if test='q.minPrice != null'>AND p.price &gt;= #{q.minPrice}</if>"
+            + "<if test='q.maxPrice != null'>AND p.price &lt;= #{q.maxPrice}</if>"
+            + "<if test='q.keyword != null and q.keyword.trim() != \"\"'>"
+            + "AND (p.title LIKE CONCAT('%', #{q.keyword}, '%') OR p.description LIKE CONCAT('%', #{q.keyword}, '%'))</if>"
+            + "<choose>"
+            + "<when test='q.sort == \"price_asc\"'>ORDER BY p.price ASC, p.id DESC</when>"
+            + "<when test='q.sort == \"price_desc\"'>ORDER BY p.price DESC, p.id DESC</when>"
+            + "<when test='q.sort == \"credit\"'>ORDER BY m.credit_score DESC, p.created_at DESC</when>"
+            + "<otherwise>ORDER BY p.id DESC</otherwise>"
+            + "</choose>"
+            + "LIMIT #{size} OFFSET #{offset}</script>")
+    List<ProductWithSeller> selectListByCondition(@Param("q") ProductQuery q,
+                                                  @Param("offset") long offset,
+                                                  @Param("size") int size);
+
+    @Select("<script>SELECT COUNT(1) FROM product p "
+            + "LEFT JOIN member m ON m.id = p.seller_id "
+            + "WHERE p.deleted = 0 AND p.status = 2 "
+            + "<if test='q.categoryId != null'>AND p.category_id = #{q.categoryId}</if>"
+            + "<if test='q.sellerId != null'>AND p.seller_id = #{q.sellerId}</if>"
+            + "<if test='q.conditionLevel != null'>AND p.condition_level = #{q.conditionLevel}</if>"
+            + "<if test='q.minPrice != null'>AND p.price &gt;= #{q.minPrice}</if>"
+            + "<if test='q.maxPrice != null'>AND p.price &lt;= #{q.maxPrice}</if>"
+            + "<if test='q.keyword != null and q.keyword.trim() != \"\"'>"
+            + "AND (p.title LIKE CONCAT('%', #{q.keyword}, '%') OR p.description LIKE CONCAT('%', #{q.keyword}, '%'))</if>"
+            + "</script>")
+    long countByCondition(@Param("q") ProductQuery q);
+
+    /** 同类推荐：同卖家或同类目的在售商品，排除自己 */
+    @Select("SELECT p.*, m.nickname AS seller_nickname, m.avatar AS seller_avatar, "
+            + "m.credit_score AS seller_credit_score "
+            + "FROM product p LEFT JOIN member m ON m.id = p.seller_id "
+            + "WHERE p.deleted = 0 AND p.status = 2 AND p.id != #{productId} "
+            + "AND (p.seller_id = #{sellerId} OR p.category_id = #{categoryId}) "
+            + "ORDER BY p.id DESC LIMIT #{limit}")
+    List<ProductWithSeller> selectRelated(@Param("productId") Long productId,
+                                          @Param("sellerId") Long sellerId,
+                                          @Param("categoryId") Long categoryId,
+                                          @Param("limit") int limit);
+
+    // ===== 计数 =====
+
+    @Update("UPDATE product SET view_count = view_count + 1 WHERE id = #{id} AND deleted = 0")
+    int incrViewCount(@Param("id") Long id);
+
+    @Update("UPDATE product SET fav_count = fav_count + 1 WHERE id = #{id} AND deleted = 0")
+    int incrFavCount(@Param("id") Long id);
+
+    @Update("UPDATE product SET fav_count = GREATEST(fav_count - 1, 0) WHERE id = #{id} AND deleted = 0")
+    int decrFavCount(@Param("id") Long id);
+
+    @Update("UPDATE product SET cover_image = #{coverImage}, updated_at = NOW(3) WHERE id = #{id} AND deleted = 0")
+    int updateCoverImage(@Param("id") Long id, @Param("coverImage") String coverImage);
 }

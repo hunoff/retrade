@@ -1,16 +1,24 @@
 package com.retrade.product.service;
 
+import com.retrade.common.core.domain.PageVO;
 import com.retrade.product.domain.Product;
+import com.retrade.product.dto.ProductCreateRequest;
+import com.retrade.product.dto.ProductDetailVO;
+import com.retrade.product.dto.ProductListVO;
+import com.retrade.product.dto.ProductQuery;
+import com.retrade.product.dto.ProductUpdateRequest;
+import com.retrade.product.dto.PublishResultVO;
 import com.retrade.product.state.ProductEvent;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
 /**
  * 商品业务接口。
- *
- * <p>步骤 5 提供持久化骨架 + 状态机驱动的状态变更；列表/详情/发布等接口在步骤 6 补齐。</p>
  */
 public interface ProductService {
+
+    // ===== 基础（步骤 5） =====
 
     Product selectById(Long id);
 
@@ -29,4 +37,37 @@ public interface ProductService {
      * @throws com.retrade.common.core.exception.BizException 非法跃迁 → A0006
      */
     int changeStatus(Long id, ProductEvent event);
+
+    // ===== 商品接口（步骤 6） =====
+
+    /** 公开列表：仅 status=2，支持筛选与排序 */
+    PageVO<ProductListVO> list(ProductQuery query);
+
+    /** 公开详情：仅 status=2，并累加浏览量 */
+    ProductDetailVO detail(Long id);
+
+    /** 卖家查看自己的商品详情（不受 status=2 限制，用于发布后预览/编辑前回显） */
+    ProductDetailVO detailForOwner(Long sellerId, Long id);
+
+    /** 发布商品；初始状态由 {@code retrade.product.auto-approve} 决定 */
+    PublishResultVO publish(Long sellerId, ProductCreateRequest request);
+
+    /** 编辑商品（仅本人，已售罄不可改） */
+    ProductListVO updateProduct(Long sellerId, Long id, ProductUpdateRequest request);
+
+    /**
+     * 下架商品（仅本人，已售罄不可下架）。
+     * 已上架走 OFF_SHELF(2→3)，待审核走 REJECT(1→3，视为卖家撤回)。
+     */
+    void offShelf(Long sellerId, Long id);
+
+    /**
+     * 追加商品图片（仅本人，已售罄不可改图）。
+     *
+     * @return 上传后的完整图片列表（原有 + 新增）
+     */
+    List<String> uploadImages(Long sellerId, Long id, List<MultipartFile> files);
+
+    /** 相关推荐：同卖家或同类目的在售商品 */
+    List<ProductListVO> related(Long id);
 }

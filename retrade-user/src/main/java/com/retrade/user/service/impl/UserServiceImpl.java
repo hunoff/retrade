@@ -2,6 +2,7 @@ package com.retrade.user.service.impl;
 
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
+import com.retrade.common.storage.FileStorageService;
 import com.retrade.user.domain.Member;
 import com.retrade.user.domain.UserAddress;
 import com.retrade.user.dto.AddressRequest;
@@ -19,13 +20,10 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
 
 /**
- * 用户资料与地址业务实现（步骤 4）。
+ * 用户资料与地址业务实现（步骤 4，头像上传在步骤 6 接入 MinIO）。
  *
  * <p>参数校验一律走显式判空 + {@link BizException}，而不是 {@code @Valid}：
  * RuoYi 的 {@code GlobalExceptionHandler} 已接管 {@code MethodArgumentNotValidException} 并返回 AjaxResult，
@@ -34,27 +32,19 @@ import java.util.UUID;
 @Service
 public class UserServiceImpl implements UserService {
 
-    /** 头像大小上限 5MB */
-    private static final long MAX_AVATAR_SIZE = 5L * 1024 * 1024;
-
-    private static final Set<String> ALLOWED_IMAGE_TYPES =
-            Set.of("image/jpeg", "image/png", "image/webp", "image/gif");
-
-    private static final Map<String, String> EXT_BY_TYPE = Map.of(
-            "image/jpeg", "jpg",
-            "image/png", "png",
-            "image/webp", "webp",
-            "image/gif", "gif");
-
-    /** M1 阶段的模拟头像前缀；步骤 6 接入 MinIO 后替换为真实地址 */
-    private static final String MOCK_AVATAR_PREFIX = "https://cdn.retrade.local/avatar/";
+    /** 头像在对象存储中的目录 */
+    private static final String AVATAR_FOLDER = "avatar";
 
     private final MemberService memberService;
     private final UserAddressService userAddressService;
+    private final FileStorageService fileStorageService;
 
-    public UserServiceImpl(MemberService memberService, UserAddressService userAddressService) {
+    public UserServiceImpl(MemberService memberService,
+                           UserAddressService userAddressService,
+                           FileStorageService fileStorageService) {
         this.memberService = memberService;
         this.userAddressService = userAddressService;
+        this.fileStorageService = fileStorageService;
     }
 
     @Override
@@ -90,20 +80,8 @@ public class UserServiceImpl implements UserService {
     @Override
     public String uploadAvatar(Long memberId, MultipartFile file) {
         requireMember(memberId);
-        if (file == null || file.isEmpty()) {
-            throw new BizException(ErrorCode.PARAM_INVALID, "请选择要上传的图片");
-        }
-        if (file.getSize() > MAX_AVATAR_SIZE) {
-            throw new BizException(ErrorCode.PARAM_INVALID, "图片不能超过5MB");
-        }
-        String contentType = file.getContentType();
-        if (contentType == null || !ALLOWED_IMAGE_TYPES.contains(contentType)) {
-            throw new BizException(ErrorCode.PARAM_INVALID, "仅支持 jpg/png/webp/gif 图片");
-        }
-
-        // M1 阶段不落对象存储，仅生成占位地址；步骤 6 接入 MinIO 后此处替换为真实上传
-        String url = MOCK_AVATAR_PREFIX + UUID.randomUUID().toString().replace("-", "")
-                + "." + EXT_BY_TYPE.get(contentType);
+        // 图片类型（jpg/png/webp/gif）与大小（≤5MB）由 FileStorageService 统一校验
+        String url = fileStorageService.uploadImage(file, AVATAR_FOLDER);
         memberService.updateProfile(memberId, null, null, url);
         return url;
     }

@@ -153,6 +153,11 @@ retrade:
     secret: retrade-c2c-jwt-secret-2026-xiantrade-platform-9f3a7b2c
     access-ttl-minutes: 120      # accessToken 有效期 2h
     refresh-ttl-days: 7          # refreshToken 有效期 7d
+  # 商品模块业务开关（BR4：发布后进入待审核还是直接上架，取决于审核策略）
+  product:
+    auto-approve: true           # true=发布后直接上架；false=进入待审核，等管理员在后台审核
+    max-images: 9                # 单商品图片上限
+    related-limit: 6             # 商品详情的相关推荐条数
 
 # 文件上传（头像/商品图片），Tomcat 层上限，业务层再按接口细化（头像 5MB、商品图 5MB）
 spring:

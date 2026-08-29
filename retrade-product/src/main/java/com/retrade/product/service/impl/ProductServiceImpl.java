@@ -1,28 +1,73 @@
 package com.retrade.product.service.impl;
 
+import com.retrade.common.core.domain.PageVO;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
+import com.retrade.common.storage.FileStorageService;
+import com.retrade.product.config.ProductProperties;
+import com.retrade.product.domain.Category;
+import com.retrade.product.domain.ConditionLevel;
 import com.retrade.product.domain.Product;
+import com.retrade.product.domain.ProductWithSeller;
+import com.retrade.product.dto.CategoryBriefVO;
+import com.retrade.product.dto.ProductCreateRequest;
+import com.retrade.product.dto.ProductDetailVO;
+import com.retrade.product.dto.ProductListVO;
+import com.retrade.product.dto.ProductQuery;
+import com.retrade.product.dto.ProductUpdateRequest;
+import com.retrade.product.dto.PublishResultVO;
+import com.retrade.product.dto.SellerBriefVO;
 import com.retrade.product.mapper.ProductMapper;
+import com.retrade.product.service.CategoryService;
+import com.retrade.product.service.ProductImageService;
 import com.retrade.product.service.ProductService;
 import com.retrade.product.state.ProductEvent;
 import com.retrade.product.state.ProductStateMachine;
 import com.retrade.product.state.ProductStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 商品业务实现。
+ *
+ * <p>参数校验一律显式抛 {@link BizException}，不用 {@code @Valid}——
+ * RuoYi 的全局异常处理器会接管参数校验异常并返回 AjaxResult，破坏 C2C 统一响应契约。</p>
  */
 @Service
 public class ProductServiceImpl implements ProductService {
 
-    private final ProductMapper productMapper;
+    /** 标题长度上限 */
+    private static final int MAX_TITLE = 100;
+    /** 详情长度上限（BR4） */
+    private static final int MAX_DESCRIPTION = 2000;
+    /** 列表每页上限，防止 size 过大拖垮查询 */
+    private static final int MAX_PAGE_SIZE = 100;
 
-    public ProductServiceImpl(ProductMapper productMapper) {
+    private final ProductMapper productMapper;
+    private final ProductImageService productImageService;
+    private final CategoryService categoryService;
+    private final FileStorageService fileStorageService;
+    private final ProductProperties properties;
+
+    public ProductServiceImpl(ProductMapper productMapper,
+                              ProductImageService productImageService,
+                              CategoryService categoryService,
+                              FileStorageService fileStorageService,
+                              ProductProperties properties) {
         this.productMapper = productMapper;
+        this.productImageService = productImageService;
+        this.categoryService = categoryService;
+        this.fileStorageService = fileStorageService;
+        this.properties = properties;
     }
+
+    // ===== 基础（步骤 5） =====
 
     @Override
     public Product selectById(Long id) {
@@ -54,11 +99,350 @@ public class ProductServiceImpl implements ProductService {
         return productMapper.updateStatus(id, next.getCode());
     }
 
+    // ===== 列表 / 详情 =====
+
+    @Override
+    public PageVO<ProductListVO> list(ProductQuery query) {
+        ProductQuery q = normalizeQuery(query);
+        long total = productMapper.countByCondition(q);
+        long offset = (long) (q.getPage() - 1) * q.getSize();
+        List<ProductWithSeller> rows = productMapper.selectListByCondition(q, offset, q.getSize());
+        return new PageVO<>(rows.stream().map(this::toListVO).toList(), total, q.getPage(), q.getSize());
+    }
+
+    @Override
+    public ProductDetailVO detail(Long id) {
+        ProductWithSeller product = requireVisibleProduct(id);
+        productMapper.incrViewCount(id);
+        product.setViewCount(product.getViewCount() == null ? 1 : product.getViewCount() + 1);
+        return toDetailVO(product, true);
+    }
+
+    @Override
+    public ProductDetailVO detailForOwner(Long sellerId, Long id) {
+        ProductWithSeller product = requireProductWithSeller(id);
+        if (!Objects.equals(product.getSellerId(), sellerId)) {
+            throw new BizException(ErrorCode.PRODUCT_FORBIDDEN);
+        }
+        return toDetailVO(product, false);
+    }
+
+    // ===== 发布 / 编辑 / 下架 =====
+
+    @Override
+    public PublishResultVO publish(Long sellerId, ProductCreateRequest request) {
+        validateCreateRequest(request);
+
+        LocalDateTime now = LocalDateTime.now();
+        Product product = new Product();
+        product.setSellerId(sellerId);
+        product.setCategoryId(request.getCategoryId());
+        product.setTitle(request.getTitle().trim());
+        product.setDescription(trimToNull(request.getDescription()));
+        product.setConditionLevel(request.getConditionLevel());
+        product.setPrice(request.getPrice());
+        product.setOriginalPrice(request.getOriginalPrice());
+        product.setStock(request.getStock() == null ? 1 : request.getStock());
+        product.setStatus(properties.isAutoApprove()
+                ? ProductStatus.ON_SALE.getCode()
+                : ProductStatus.PENDING.getCode());
+        product.setViewCount(0);
+        product.setFavCount(0);
+        product.setCoverImage(null);
+        product.setDeleted(0);
+        product.setCreatedAt(now);
+        product.setUpdatedAt(now);
+
+        Long id = create(product);
+        String message = properties.isAutoApprove() ? "发布成功，商品已上架" : "发布成功，已进入待审核";
+        return new PublishResultVO(id, product.getStatus(), message);
+    }
+
+    @Override
+    public ProductListVO updateProduct(Long sellerId, Long id, ProductUpdateRequest request) {
+        Product product = requireOwnedProduct(sellerId, id);
+        rejectIfSoldOut(product);
+
+        if (request == null) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "请求体不能为空");
+        }
+        if (request.getTitle() != null) {
+            String title = request.getTitle().trim();
+            if (title.isEmpty() || title.length() > MAX_TITLE) {
+                throw new BizException(ErrorCode.PRODUCT_ILLEGAL, "标题需为 1–100 字");
+            }
+            product.setTitle(title);
+        }
+        if (request.getCategoryId() != null) {
+            requireSecondLevelCategory(request.getCategoryId());
+            product.setCategoryId(request.getCategoryId());
+        }
+        if (request.getConditionLevel() != null) {
+            if (!ConditionLevel.isValid(request.getConditionLevel())) {
+                throw new BizException(ErrorCode.PARAM_INVALID, "成色需为 1–5");
+            }
+            product.setConditionLevel(request.getConditionLevel());
+        }
+        if (request.getPrice() != null) {
+            if (request.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BizException(ErrorCode.PRODUCT_ILLEGAL, "价格须大于 0");
+            }
+            product.setPrice(request.getPrice());
+        }
+        if (request.getOriginalPrice() != null) {
+            product.setOriginalPrice(request.getOriginalPrice());
+        }
+        requireOriginalPriceNotLower(product);
+        if (request.getDescription() != null) {
+            String description = request.getDescription().trim();
+            if (description.length() > MAX_DESCRIPTION) {
+                throw new BizException(ErrorCode.PRODUCT_ILLEGAL, "详情不能超过 2000 字");
+            }
+            product.setDescription(description);
+        }
+        if (request.getStock() != null) {
+            if (request.getStock() < 1) {
+                throw new BizException(ErrorCode.PARAM_INVALID, "库存至少为 1");
+            }
+            product.setStock(request.getStock());
+        }
+
+        productMapper.updateById(product);
+        return toListVO(requireProductWithSeller(id));
+    }
+
+    @Override
+    public void offShelf(Long sellerId, Long id) {
+        Product product = requireOwnedProduct(sellerId, id);
+        rejectIfSoldOut(product);
+
+        ProductStatus current = ProductStatus.fromCode(product.getStatus());
+        ProductEvent event;
+        if (current == ProductStatus.ON_SALE) {
+            event = ProductEvent.OFF_SHELF;
+        } else if (current == ProductStatus.PENDING) {
+            // 待审核商品被卖家撤回，落到已下架（1 → 3）
+            event = ProductEvent.REJECT;
+        } else {
+            throw new BizException(ErrorCode.BIZ_REJECTED,
+                    "当前状态（" + current.getDesc() + "）不可下架");
+        }
+        changeStatus(id, event);
+    }
+
+    // ===== 图片 =====
+
+    @Override
+    public List<String> uploadImages(Long sellerId, Long id, List<MultipartFile> files) {
+        Product product = requireOwnedProduct(sellerId, id);
+        rejectIfSoldOut(product);
+
+        if (files == null || files.isEmpty()) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "请选择要上传的图片");
+        }
+        int existing = productImageService.countByProductId(id);
+        if (existing + files.size() > properties.getMaxImages()) {
+            throw new BizException(ErrorCode.PRODUCT_IMAGES_EXCEED,
+                    "单商品图片上限 " + properties.getMaxImages() + " 张，当前已有 " + existing + " 张");
+        }
+
+        List<String> newUrls = new ArrayList<>(files.size());
+        for (MultipartFile file : files) {
+            newUrls.add(fileStorageService.uploadImage(file, "product"));
+        }
+        for (String url : newUrls) {
+            productImageService.add(id, url);
+        }
+        // 首图作为封面
+        if (product.getCoverImage() == null && !newUrls.isEmpty()) {
+            productMapper.updateCoverImage(id, newUrls.get(0));
+        }
+        return productImageService.listUrls(id);
+    }
+
+    // ===== 相关推荐 =====
+
+    @Override
+    public List<ProductListVO> related(Long id) {
+        Product product = requireProduct(id);
+        return productMapper
+                .selectRelated(id, product.getSellerId(), product.getCategoryId(), properties.getRelatedLimit())
+                .stream()
+                .map(this::toListVO)
+                .toList();
+    }
+
+    // ===== 私有辅助 =====
+
+    private ProductQuery normalizeQuery(ProductQuery query) {
+        ProductQuery q = query == null ? new ProductQuery() : query;
+        if (q.getPage() == null || q.getPage() < 1) {
+            q.setPage(1);
+        }
+        if (q.getSize() == null || q.getSize() < 1) {
+            q.setSize(20);
+        }
+        if (q.getSize() > MAX_PAGE_SIZE) {
+            q.setSize(MAX_PAGE_SIZE);
+        }
+        if (q.getSort() == null || q.getSort().trim().isEmpty()) {
+            q.setSort("newest");
+        }
+        // 价格区间反向 → A0001
+        if (q.getMinPrice() != null && q.getMaxPrice() != null
+                && q.getMinPrice().compareTo(q.getMaxPrice()) > 0) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "价格区间反向");
+        }
+        return q;
+    }
+
+    private void validateCreateRequest(ProductCreateRequest request) {
+        if (request == null) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "请求体不能为空");
+        }
+        String title = request.getTitle() == null ? null : request.getTitle().trim();
+        if (title == null || title.isEmpty() || title.length() > MAX_TITLE) {
+            throw new BizException(ErrorCode.PRODUCT_ILLEGAL, "标题需为 1–100 字");
+        }
+        requireSecondLevelCategory(request.getCategoryId());
+        if (!ConditionLevel.isValid(request.getConditionLevel())) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "成色需为 1–5");
+        }
+        if (request.getPrice() == null || request.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BizException(ErrorCode.PRODUCT_ILLEGAL, "价格须大于 0");
+        }
+        if (request.getOriginalPrice() != null
+                && request.getOriginalPrice().compareTo(request.getPrice()) < 0) {
+            throw new BizException(ErrorCode.PRODUCT_ILLEGAL, "原价不能低于售价");
+        }
+        if (request.getDescription() != null && request.getDescription().length() > MAX_DESCRIPTION) {
+            throw new BizException(ErrorCode.PRODUCT_ILLEGAL, "详情不能超过 2000 字");
+        }
+        if (request.getStock() != null && request.getStock() < 1) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "库存至少为 1");
+        }
+    }
+
+    private void requireSecondLevelCategory(Long categoryId) {
+        if (categoryId == null || !categoryService.isSecondLevel(categoryId)) {
+            throw new BizException(ErrorCode.CATEGORY_NOT_FOUND);
+        }
+    }
+
+    private void requireOriginalPriceNotLower(Product product) {
+        if (product.getOriginalPrice() != null && product.getPrice() != null
+                && product.getOriginalPrice().compareTo(product.getPrice()) < 0) {
+            throw new BizException(ErrorCode.PRODUCT_ILLEGAL, "原价不能低于售价");
+        }
+    }
+
     private Product requireProduct(Long id) {
         Product product = id == null ? null : productMapper.selectById(id);
         if (product == null) {
             throw new BizException(ErrorCode.PRODUCT_NOT_FOUND);
         }
         return product;
+    }
+
+    private ProductWithSeller requireProductWithSeller(Long id) {
+        ProductWithSeller product = id == null ? null : productMapper.selectWithSellerById(id);
+        if (product == null) {
+            throw new BizException(ErrorCode.PRODUCT_NOT_FOUND);
+        }
+        return product;
+    }
+
+    /** 公开详情：仅已上架可见，其余返回 A2002 */
+    private ProductWithSeller requireVisibleProduct(Long id) {
+        ProductWithSeller product = requireProductWithSeller(id);
+        if (!ProductStateMachine.isVisibleToBuyer(ProductStatus.fromCode(product.getStatus()))) {
+            throw new BizException(ErrorCode.PRODUCT_FORBIDDEN);
+        }
+        return product;
+    }
+
+    private Product requireOwnedProduct(Long sellerId, Long id) {
+        Product product = requireProduct(id);
+        if (!Objects.equals(product.getSellerId(), sellerId)) {
+            throw new BizException(ErrorCode.PRODUCT_FORBIDDEN);
+        }
+        return product;
+    }
+
+    private void rejectIfSoldOut(Product product) {
+        if (ProductStatus.fromCode(product.getStatus()) == ProductStatus.SOLD_OUT) {
+            throw new BizException(ErrorCode.PRODUCT_SOLD);
+        }
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private ProductListVO toListVO(ProductWithSeller product) {
+        ProductListVO vo = new ProductListVO();
+        vo.setId(product.getId());
+        vo.setTitle(product.getTitle());
+        vo.setCoverImage(product.getCoverImage());
+        vo.setPrice(product.getPrice());
+        vo.setConditionLevel(product.getConditionLevel());
+        ConditionLevel level = ConditionLevel.fromCode(product.getConditionLevel());
+        vo.setConditionText(level == null ? null : level.getText());
+        vo.setStatus(product.getStatus());
+        vo.setFavCount(product.getFavCount());
+        vo.setViewCount(product.getViewCount());
+        vo.setSeller(new SellerBriefVO(
+                product.getSellerId(),
+                product.getSellerNickname(),
+                product.getSellerAvatar(),
+                product.getSellerCreditScore()));
+        return vo;
+    }
+
+    private ProductDetailVO toDetailVO(ProductWithSeller product, boolean withRelated) {
+        ProductDetailVO vo = new ProductDetailVO();
+        vo.setId(product.getId());
+        vo.setTitle(product.getTitle());
+        vo.setDescription(product.getDescription());
+        vo.setPrice(product.getPrice());
+        vo.setOriginalPrice(product.getOriginalPrice());
+        vo.setStock(product.getStock());
+        vo.setConditionLevel(product.getConditionLevel());
+        ConditionLevel level = ConditionLevel.fromCode(product.getConditionLevel());
+        vo.setConditionText(level == null ? null : level.getText());
+        vo.setStatus(product.getStatus());
+        vo.setViewCount(product.getViewCount());
+        vo.setFavCount(product.getFavCount());
+        vo.setImages(productImageService.listUrls(product.getId()));
+        vo.setCategory(buildCategoryBrief(product.getCategoryId()));
+        vo.setSeller(new SellerBriefVO(
+                product.getSellerId(),
+                product.getSellerNickname(),
+                product.getSellerAvatar(),
+                product.getSellerCreditScore()));
+        vo.setRelated(withRelated ? related(product.getId()) : List.of());
+        return vo;
+    }
+
+    /** 组装类目概要：二级名称 + 一级名称 */
+    private CategoryBriefVO buildCategoryBrief(Long categoryId) {
+        if (categoryId == null) {
+            return null;
+        }
+        Category category = categoryService.selectById(categoryId);
+        if (category == null) {
+            return null;
+        }
+        String parentName = null;
+        Long parentId = category.getParentId();
+        if (parentId != null && parentId != 0L) {
+            Category parent = categoryService.selectById(parentId);
+            parentName = parent == null ? null : parent.getName();
+        }
+        return new CategoryBriefVO(category.getId(), category.getName(), parentName);
     }
 }
