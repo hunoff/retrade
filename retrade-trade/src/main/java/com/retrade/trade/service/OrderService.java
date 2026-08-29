@@ -1,5 +1,7 @@
 package com.retrade.trade.service;
 
+import com.retrade.trade.dto.ApplyRefundRequest;
+import com.retrade.trade.dto.ApplyRefundResultVO;
 import com.retrade.trade.dto.CancelOrderResultVO;
 import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
@@ -50,4 +52,19 @@ public interface OrderService {
      * @param orderId 订单主键
      */
     void cancelExpired(Long orderId);
+
+    /**
+     * 买家申请售后/退款（步骤 7，BR2）。
+     *
+     * <p>仅 {@code SHIPPED(2)} 或 {@code COMPLETED(3)} 态可申请：经状态机校验
+     * {@code * --APPLY_REFUND--> REFUNDING(5)}，写订单状态日志，并调用
+     * {@code PaymentApi.createAfterSale} 落 {@code after_sale} 记录（status=0 待处理）。
+     * 退款金额须 ≤ 订单金额。非买家本人 / 状态非法均抛错。</p>
+     *
+     * @param memberId 当前登录买家 member.id
+     * @param orderId  订单主键
+     * @param req      售后申请入参（type / reason / amount?）
+     * @return 售后单号与申请后订单状态
+     */
+    ApplyRefundResultVO applyRefund(Long memberId, Long orderId, ApplyRefundRequest req);
 }

@@ -42,4 +42,21 @@ public interface PaymentApi {
      * @throws com.retrade.common.core.exception.BizException 支付单不存在 → A4001；结算失败 → A4002
      */
     void settle(Long orderId, Long sellerId, BigDecimal amount);
+
+    /**
+     * 申请售后/退款：创建 {@code after_sale} 记录（status=0 待处理）。
+     *
+     * <p>交易域在订单进入 {@code REFUNDING} 后调用本方法落售后单。仅创建申请记录，
+     * 不做实际退款打款；实际退款（落 {@code payment_refund} + 标记 {@code payment.status=4}）
+     * 由后续卖家同意/平台仲裁阶段经 {@code PaymentService.refund} 执行。</p>
+     *
+     * @param orderId   订单主键
+     * @param buyerId   申请人(买家) member.id
+     * @param type      1 仅退款 / 2 退货退款
+     * @param reason    退款原因
+     * @param amount    退款金额（恒为正，调用方须保证 ≤ 订单金额）
+     * @return 售后单号 after_no（全局唯一，业务层用它关联后续退款处理）
+     * @throws com.retrade.common.core.exception.BizException 参数非法 → A4001
+     */
+    String createAfterSale(Long orderId, Long buyerId, int type, String reason, BigDecimal amount);
 }

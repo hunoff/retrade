@@ -15,6 +15,8 @@ import com.retrade.common.stock.StockLockManager;
 import com.retrade.trade.domain.Order;
 import com.retrade.trade.domain.OrderItem;
 import com.retrade.trade.domain.OrderStatusLog;
+import com.retrade.trade.dto.ApplyRefundRequest;
+import com.retrade.trade.dto.ApplyRefundResultVO;
 import com.retrade.trade.dto.CancelOrderResultVO;
 import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
@@ -319,5 +321,57 @@ public class OrderServiceImpl implements OrderService {
         // BR3 释放库存：把下单时扣减的库存还给商品（DB 增量 + 刷新 Redis 镜像）
         productApi.restoreStock(order.getProductId(), order.getQuantity());
         return new CancelOrderResultVO(order.getId(), order.getOrderNo(), target);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ApplyRefundResultVO applyRefund(Long memberId, Long orderId, ApplyRefundRequest req) {
+        if (orderId == null) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "orderId 必填");
+        }
+        if (req == null || req.getType() == null || (req.getType() != 1 && req.getType() != 2)) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "售后类型须为 1 仅退款 / 2 退货退款");
+        }
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BizException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        if (!Objects.equals(order.getBuyerId(), memberId)) {
+            throw new BizException(ErrorCode.ORDER_NOT_OWNER);
+        }
+        // 退款金额：未传则取订单全额
+        BigDecimal refundAmount = req.getAmount() == null ? order.getAmount() : req.getAmount();
+        if (refundAmount.compareTo(BigDecimal.ZERO) <= 0
+                || refundAmount.compareTo(order.getAmount()) > 0) {
+            throw new BizException(ErrorCode.BIZ_REJECTED, "退款金额须为正数且不超过订单金额");
+        }
+        int current = order.getStatus();
+        // 状态机校验：仅 SHIPPED(2)/COMPLETED(3) 可申请售后 → REFUNDING(5)
+        int target;
+        try {
+            target = OrderStateMachine.transition(
+                    OrderStatus.values()[current], OrderEvent.APPLY_REFUND).ordinal();
+        } catch (IllegalStateException e) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, e.getMessage());
+        }
+        int rows = orderMapper.updateStatus(orderId, target);
+        if (rows <= 0) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, "订单状态更新失败");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        OrderStatusLog log = new OrderStatusLog();
+        log.setOrderId(orderId);
+        log.setFromStatus(current);
+        log.setToStatus(target);
+        log.setOperator("buyer");
+        log.setRemark("申请售后");
+        log.setDeleted(0);
+        log.setCreatedAt(now);
+        log.setUpdatedAt(now);
+        orderStatusLogMapper.insert(log);
+        // 落 after_sale 记录（status=0 待处理）；同事务：订单状态变更与售后单要么都成要么都回滚
+        String afterNo = paymentApi.createAfterSale(orderId, memberId, req.getType(),
+                req.getReason(), refundAmount);
+        return new ApplyRefundResultVO(orderId, order.getOrderNo(), afterNo, target, refundAmount);
     }
 }

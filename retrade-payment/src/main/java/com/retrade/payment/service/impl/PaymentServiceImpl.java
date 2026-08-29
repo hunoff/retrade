@@ -6,9 +6,12 @@ import com.retrade.common.core.exception.BizException;
 import com.retrade.payment.domain.Payment;
 import com.retrade.payment.domain.WalletTransactions;
 import com.retrade.payment.gateway.PaymentGateway;
+import com.retrade.payment.domain.AfterSale;
+import com.retrade.payment.mapper.AfterSaleMapper;
 import com.retrade.payment.mapper.PaymentMapper;
 import com.retrade.payment.mapper.WalletTransactionsMapper;
 import com.retrade.payment.service.PaymentService;
+import com.retrade.payment.util.AfterSaleNoGenerator;
 import com.retrade.payment.util.PaymentNoGenerator;
 import com.retrade.payment.util.SettleNoGenerator;
 import org.springframework.stereotype.Service;
@@ -46,13 +49,16 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentGateway paymentGateway;
     private final OrderApi orderApi;
     private final WalletTransactionsMapper walletTransactionsMapper;
+    private final AfterSaleMapper afterSaleMapper;
 
     public PaymentServiceImpl(PaymentMapper paymentMapper, PaymentGateway paymentGateway,
-                              OrderApi orderApi, WalletTransactionsMapper walletTransactionsMapper) {
+                              OrderApi orderApi, WalletTransactionsMapper walletTransactionsMapper,
+                              AfterSaleMapper afterSaleMapper) {
         this.paymentMapper = paymentMapper;
         this.paymentGateway = paymentGateway;
         this.orderApi = orderApi;
         this.walletTransactionsMapper = walletTransactionsMapper;
+        this.afterSaleMapper = afterSaleMapper;
     }
 
     @Override
@@ -182,5 +188,33 @@ public class PaymentServiceImpl implements PaymentService {
      */
     private void onPaid(Payment payment) {
         orderApi.confirmPaid(payment.getOrderId(), payment.getUserId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public String createAfterSale(Long orderId, Long buyerId, int type, String reason, BigDecimal amount) {
+        if (orderId == null || buyerId == null || amount == null
+                || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "售后申请参数非法");
+        }
+        if (type != 1 && type != 2) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "售后类型须为 1 仅退款 / 2 退货退款");
+        }
+        AfterSale afterSale = new AfterSale();
+        afterSale.setAfterNo(AfterSaleNoGenerator.next());
+        afterSale.setOrderId(orderId);
+        afterSale.setUserId(buyerId);
+        afterSale.setType(type);
+        afterSale.setReason(reason);
+        afterSale.setStatus(0); // 0 待处理
+        afterSale.setRefundAmount(amount);
+        afterSale.setDeleted(0);
+        afterSale.setCreatedAt(LocalDateTime.now());
+        afterSale.setUpdatedAt(LocalDateTime.now());
+        int rows = afterSaleMapper.insert(afterSale);
+        if (rows <= 0) {
+            throw new BizException(ErrorCode.PAY_CREATE_FAIL, "售后单创建失败");
+        }
+        return afterSale.getAfterNo();
     }
 }
