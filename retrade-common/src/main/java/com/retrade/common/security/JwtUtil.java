@@ -1,6 +1,5 @@
-package com.retrade.user.security;
+package com.retrade.common.security;
 
-import com.retrade.user.config.JwtProperties;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -21,6 +20,8 @@ import java.util.Date;
  *   <li>refreshToken：{@code typ=refresh}，有效期 {@code retrade.jwt.refresh-ttl-days}，仅用于 {@code /auth/refresh} 换取新令牌。</li>
  * </ul>
  * subject 存放 memberId。
+ *
+ * <p>本类由 retrade-user 上移到 retrade-common，供 WebSocket 握手等跨模块场景复用同一密钥解析令牌。</p>
  */
 @Component
 public class JwtUtil {

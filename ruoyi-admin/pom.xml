@@ -94,6 +94,18 @@
             <artifactId>retrade-payment</artifactId>
         </dependency>
 
+        <!-- 闲转搜索模块（关键词搜索 / 高亮 / 筛选 / 排序 / 推荐）-->
+        <dependency>
+            <groupId>com.retrade</groupId>
+            <artifactId>retrade-search</artifactId>
+        </dependency>
+
+        <!-- 闲转沟通模块（商品咨询 / 私信 IM / WebSocket）-->
+        <dependency>
+            <groupId>com.retrade</groupId>
+            <artifactId>retrade-message</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>

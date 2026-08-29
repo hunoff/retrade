@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.ruoyi</groupId>
+        <artifactId>ruoyi</artifactId>
+        <version>3.9.2</version>
+    </parent>
+
+    <groupId>com.retrade</groupId>
+    <artifactId>retrade-message</artifactId>
+    <version>3.9.2</version>
+    <packaging>jar</packaging>
+
+    <name>retrade-message</name>
+    <description>闲转沟通模块（商品异步咨询 / 基础实时私信 IM / WebSocket，P1）</description>
+
+    <dependencies>
+        <!-- 若依通用工具：spring-web / security / validation / jjwt / pagehelper(含 mybatis) / redis -->
+        <dependency>
+            <groupId>com.ruoyi</groupId>
+            <artifactId>ruoyi-common</artifactId>
+        </dependency>
+        <!-- 闲转跨模块公共组件：Result / 统一异常 / 错误码 / 共享 JWT 工具 / 跨模块接口契约 -->
+        <dependency>
+            <groupId>com.retrade</groupId>
+            <artifactId>retrade-common</artifactId>
+        </dependency>
+        <!-- WebSocket：STOMP 实时私信（M3 步骤6 启用，依赖提前声明避免二次改 pom） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+        <!-- 跨模块服务接口（ProductApi/UserApi）定义在 retrade-common，由 retrade-product/retrade-user
+             在同一 JVM 内提供实现，避免 message↔product/user 的 Maven 循环依赖。 -->
+    </dependencies>
+</project>

@@ -1,6 +1,7 @@
 package com.retrade.user.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.retrade.common.security.JwtUtil;
 import com.retrade.common.core.domain.Result;
 import com.retrade.common.core.enums.ErrorCode;
 import io.jsonwebtoken.JwtException;

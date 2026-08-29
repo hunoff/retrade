@@ -3,7 +3,7 @@ package com.retrade.user.config;
 import com.retrade.user.security.C2cAccessDeniedHandler;
 import com.retrade.user.security.C2cAuthenticationEntryPoint;
 import com.retrade.user.security.JwtAuthFilter;
-import com.retrade.user.security.JwtUtil;
+import com.retrade.common.security.JwtUtil;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;

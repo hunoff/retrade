@@ -206,6 +206,20 @@
                 <version>${ruoyi.version}</version>
             </dependency>
 
+            <!-- 闲转搜索模块（关键词搜索/高亮/筛选/排序/推荐，M3 步骤1 引入） -->
+            <dependency>
+                <groupId>com.retrade</groupId>
+                <artifactId>retrade-search</artifactId>
+                <version>${ruoyi.version}</version>
+            </dependency>
+
+            <!-- 闲转沟通模块（商品咨询/私信 IM/WebSocket，M3 步骤1 引入） -->
+            <dependency>
+                <groupId>com.retrade</groupId>
+                <artifactId>retrade-message</artifactId>
+                <version>${ruoyi.version}</version>
+            </dependency>
+
             <!-- MinIO 对象存储（商品图/头像上传，M1 步骤6 引入） -->
             <dependency>
                 <groupId>io.minio</groupId>
@@ -228,6 +242,8 @@
         <module>retrade-product</module>
         <module>retrade-trade</module>
         <module>retrade-payment</module>
+        <module>retrade-search</module>
+        <module>retrade-message</module>
     </modules>
     <packaging>pom</packaging>
 
