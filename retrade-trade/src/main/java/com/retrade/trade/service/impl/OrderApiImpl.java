@@ -1,6 +1,7 @@
 package com.retrade.trade.service.impl;
 
 import com.retrade.common.api.OrderApi;
+import com.retrade.common.api.dto.OrderSnapshot;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
 import com.retrade.common.order.OrderEvent;
@@ -69,6 +70,51 @@ public class OrderApiImpl implements OrderApi {
         }
         Order order = orderMapper.selectById(orderId);
         return order == null ? null : order.getStatus();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void refundDone(Long orderId) {
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BizException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        int current = order.getStatus();
+        // 幂等：已关闭直接返回
+        if (current == OrderStatus.CLOSED.ordinal()) {
+            return;
+        }
+        if (current != OrderStatus.REFUNDING.ordinal()) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL,
+                    "仅退款中(5)订单可经退款完成关闭，当前状态: " + current);
+        }
+        OrderStatus target;
+        try {
+            target = OrderStateMachine.transition(OrderStatus.REFUNDING, OrderEvent.REFUND_DONE);
+        } catch (IllegalStateException e) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, e.getMessage());
+        }
+        orderMapper.updateStatus(orderId, target.ordinal());
+        writeLog(orderId, current, target.ordinal(), "refund", "退款完成/纠纷关闭，订单关闭");
+    }
+
+    @Override
+    public OrderSnapshot getSnapshot(Long orderId) {
+        if (orderId == null) {
+            return null;
+        }
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            return null;
+        }
+        OrderSnapshot snapshot = new OrderSnapshot();
+        snapshot.setOrderId(order.getId());
+        snapshot.setOrderNo(order.getOrderNo());
+        snapshot.setProductId(order.getProductId());
+        snapshot.setQuantity(order.getQuantity());
+        snapshot.setBuyerId(order.getBuyerId());
+        snapshot.setSellerId(order.getSellerId());
+        return snapshot;
     }
 
     private void writeLog(Long orderId, int fromStatus, int toStatus, String operator, String remark) {

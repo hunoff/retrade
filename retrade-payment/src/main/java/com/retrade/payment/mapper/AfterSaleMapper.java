@@ -29,6 +29,9 @@ public interface AfterSaleMapper {
     @Select("SELECT * FROM after_sale WHERE order_id = #{orderId} AND deleted = 0 ORDER BY id DESC")
     List<AfterSale> selectByOrderId(@Param("orderId") Long orderId);
 
+    @Select("SELECT * FROM after_sale WHERE after_no = #{afterNo} AND deleted = 0")
+    AfterSale selectByAfterNo(@Param("afterNo") String afterNo);
+
     /** 仅改状态（同意/驳回/仲裁/完成），金额与原因在 insert 时已定 */
     @Update("UPDATE after_sale SET status = #{status}, updated_at = NOW(3) WHERE id = #{id} AND deleted = 0")
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);

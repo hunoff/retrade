@@ -59,4 +59,37 @@ public interface PaymentApi {
      * @throws com.retrade.common.core.exception.BizException 参数非法 → A4001
      */
     String createAfterSale(Long orderId, Long buyerId, int type, String reason, BigDecimal amount);
+
+    /**
+     * 执行退款（卖家同意 / 平台仲裁判买家胜）。
+     *
+     * <p>资金动作：落 {@code payment_refund} 退款单（status=成功）+ 标记 {@code payment.status=4(已退款)}
+     * + 写 {@code wallet_transactions} 账本（direction=支出, refType=REFUND, 退款给买家）留痕；
+     * 并把 {@code after_sale} 推进到 已完成(3)、订单经 {@code OrderApi.refundDone}
+     * 由 {@code REFUNDING(5) --REFUND_DONE--> CLOSED(6)} 关闭。若为 退货退款(type=2)，
+     * 同步把商品库存归还（{@code ProductApi.restoreStock}）。</p>
+     *
+     * <p>幂等（BR7）：{@code after_sale} 已是 已完成(3) 或 {@code payment} 已是 已退款(4) 时直接返回，不重复退款。</p>
+     *
+     * @param afterNo      售后单号
+     * @param operatorId   操作者 member.id（operatorType=1 时必须为订单卖家；operatorType=2 为平台管理员）
+     * @param operatorType 1 卖家同意 / 2 平台仲裁判买家胜
+     * @param remark       操作备注（留痕进账本 remark）
+     * @throws com.retrade.common.core.exception.BizException 参数非法 → A0001；售后/支付单不存在 → A4001；
+     *      非卖家操作 → A0003；售后已驳回/状态非法 → A0006/A3003；退款超实付 → A0006；退款失败 → A4002
+     */
+    void refund(String afterNo, Long operatorId, int operatorType, String remark);
+
+    /**
+     * 仲裁驳回（平台判卖家胜，关闭纠纷，不做资金动作）。
+     *
+     * <p>把 {@code after_sale} 推进到 已驳回(4)，订单经 {@code OrderApi.refundDone}
+     * 由 {@code REFUNDING(5) --REFUND_DONE--> CLOSED(6)}（纠纷关闭，映射已关闭）。</p>
+     *
+     * @param afterNo  售后单号
+     * @param adminId  平台管理员 member.id
+     * @param remark   驳回原因
+     * @throws com.retrade.common.core.exception.BizException 售后单不存在 → A4001；已完成不可驳回 → A0006；状态非法 → A3003
+     */
+    void rejectAfterSale(String afterNo, Long adminId, String remark);
 }

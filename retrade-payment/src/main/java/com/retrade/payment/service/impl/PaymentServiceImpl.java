@@ -1,18 +1,23 @@
 package com.retrade.payment.service.impl;
 
 import com.retrade.common.api.OrderApi;
+import com.retrade.common.api.ProductApi;
+import com.retrade.common.api.dto.OrderSnapshot;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
+import com.retrade.payment.domain.AfterSale;
 import com.retrade.payment.domain.Payment;
+import com.retrade.payment.domain.PaymentRefund;
 import com.retrade.payment.domain.WalletTransactions;
 import com.retrade.payment.gateway.PaymentGateway;
-import com.retrade.payment.domain.AfterSale;
 import com.retrade.payment.mapper.AfterSaleMapper;
 import com.retrade.payment.mapper.PaymentMapper;
+import com.retrade.payment.mapper.PaymentRefundMapper;
 import com.retrade.payment.mapper.WalletTransactionsMapper;
 import com.retrade.payment.service.PaymentService;
 import com.retrade.payment.util.AfterSaleNoGenerator;
 import com.retrade.payment.util.PaymentNoGenerator;
+import com.retrade.payment.util.RefundNoGenerator;
 import com.retrade.payment.util.SettleNoGenerator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,29 +41,54 @@ import java.util.Objects;
  * 在买家确认收货（订单进入 COMPLETED）后调用，把托管资金结算给卖家：支付单推进到
  * 「已结算(5)」，并写 {@code wallet_transactions} 账本（direction=收入, refType=SETTLE）留痕。
  * 幂等：已是「已结算」态直接返回。</p>
+ *
+ * <p>退款执行（本期收尾）：{@link #refund(String, Long, int, String)} 由卖家同意或平台仲裁触发，
+ * 落 {@code payment_refund} 退款单、把支付单推进到「已退款(4)」、写 {@code wallet_transactions}
+ * 账本（direction=支出, refType=REFUND）逆向留痕，并把售后单推进到「已完成」、订单经
+ * {@link com.retrade.common.api.OrderApi#refundDone} 关闭；{@link #rejectAfterSale(String, Long, String)}
+ * 为平台仲裁驳回（无资金动作，纠纷关闭）。两者均幂等（BR7）。</p>
  */
 @Service
 public class PaymentServiceImpl implements PaymentService {
 
-    /** 支付单状态：0 待支付 / 2 已支付 / 5 已结算（1 支付中、3 失败、4 已退款） */
+    /** 支付单状态：0 待支付 / 2 已支付 / 4 已退款 / 5 已结算（1 支付中、3 失败） */
     private static final int STATUS_PENDING = 0;
     private static final int STATUS_PAID = 2;
+    private static final int STATUS_REFUNDED = 4;
     private static final int STATUS_SETTLED = 5;
+
+    /** 售后单状态：0 待处理 / 1 卖家同意 / 2 平台仲裁中 / 3 已完成 / 4 已驳回 */
+    private static final int AFTER_SALE_PENDING = 0;
+    private static final int AFTER_SALE_DONE = 3;
+    private static final int AFTER_SALE_REJECTED = 4;
+
+    /** 钱包账本方向：1 收入 / 2 支出 */
+    private static final int TX_INCOME = 1;
+    private static final int TX_EXPENSE = 2;
+
+    /** 退款操作方类型：1 卖家同意 / 2 平台仲裁判买家胜 */
+    private static final int OP_SELLER = 1;
+    private static final int OP_PLATFORM = 2;
 
     private final PaymentMapper paymentMapper;
     private final PaymentGateway paymentGateway;
     private final OrderApi orderApi;
+    private final ProductApi productApi;
     private final WalletTransactionsMapper walletTransactionsMapper;
     private final AfterSaleMapper afterSaleMapper;
+    private final PaymentRefundMapper paymentRefundMapper;
 
     public PaymentServiceImpl(PaymentMapper paymentMapper, PaymentGateway paymentGateway,
-                              OrderApi orderApi, WalletTransactionsMapper walletTransactionsMapper,
-                              AfterSaleMapper afterSaleMapper) {
+                              OrderApi orderApi, ProductApi productApi,
+                              WalletTransactionsMapper walletTransactionsMapper,
+                              AfterSaleMapper afterSaleMapper, PaymentRefundMapper paymentRefundMapper) {
         this.paymentMapper = paymentMapper;
         this.paymentGateway = paymentGateway;
         this.orderApi = orderApi;
+        this.productApi = productApi;
         this.walletTransactionsMapper = walletTransactionsMapper;
         this.afterSaleMapper = afterSaleMapper;
+        this.paymentRefundMapper = paymentRefundMapper;
     }
 
     @Override
@@ -216,5 +246,119 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BizException(ErrorCode.PAY_CREATE_FAIL, "售后单创建失败");
         }
         return afterSale.getAfterNo();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void refund(String afterNo, Long operatorId, int operatorType, String remark) {
+        if (afterNo == null || afterNo.isBlank() || operatorId == null) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "退款参数非法");
+        }
+        if (operatorType != OP_SELLER && operatorType != OP_PLATFORM) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "operatorType 须为 1 卖家 / 2 平台");
+        }
+        AfterSale afterSale = afterSaleMapper.selectByAfterNo(afterNo);
+        if (afterSale == null) {
+            throw new BizException(ErrorCode.PAY_CREATE_FAIL, "售后单不存在");
+        }
+        // BR7 幂等：已完成(3) 直接返回，不重复退款
+        if (Objects.equals(afterSale.getStatus(), AFTER_SALE_DONE)) {
+            return;
+        }
+        if (Objects.equals(afterSale.getStatus(), AFTER_SALE_REJECTED)) {
+            throw new BizException(ErrorCode.BIZ_REJECTED, "售后单已驳回，不可退款");
+        }
+        if (afterSale.getStatus() != AFTER_SALE_PENDING
+                && afterSale.getStatus() != 1 && afterSale.getStatus() != 2) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, "售后单状态非法（不可执行退款）");
+        }
+        // 校验操作方：卖家必须是订单卖家
+        OrderSnapshot snapshot = orderApi.getSnapshot(afterSale.getOrderId());
+        if (snapshot == null) {
+            throw new BizException(ErrorCode.ORDER_NOT_FOUND, "关联订单不存在");
+        }
+        if (operatorType == OP_SELLER && !Objects.equals(snapshot.getSellerId(), operatorId)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "仅订单卖家可同意退款");
+        }
+        Payment payment = paymentMapper.selectByOrderId(afterSale.getOrderId());
+        if (payment == null) {
+            throw new BizException(ErrorCode.PAY_CREATE_FAIL, "支付单不存在");
+        }
+        // BR7 幂等：已退款(4) 直接返回
+        if (Objects.equals(payment.getStatus(), STATUS_REFUNDED)) {
+            return;
+        }
+        BigDecimal amount = afterSale.getRefundAmount();
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "退款金额非法");
+        }
+        if (amount.compareTo(payment.getAmount()) > 0) {
+            throw new BizException(ErrorCode.BIZ_REJECTED, "退款金额超过实付金额");
+        }
+        // 落退款单（sandbox 恒成功 → status=1）
+        PaymentRefund refund = new PaymentRefund();
+        refund.setRefundNo(RefundNoGenerator.next());
+        refund.setPaymentId(payment.getId());
+        refund.setOrderId(payment.getOrderId());
+        refund.setAmount(amount);
+        refund.setStatus(1);
+        refund.setDeleted(0);
+        refund.setCreatedAt(LocalDateTime.now());
+        refund.setUpdatedAt(LocalDateTime.now());
+        paymentRefundMapper.insert(refund);
+        // 支付单标记已退款
+        int rows = paymentMapper.updateStatus(payment.getId(), STATUS_REFUNDED);
+        if (rows <= 0) {
+            throw new BizException(ErrorCode.PAY_FAILED, "支付单退款失败");
+        }
+        // 逆向账本：退款给买家（direction=2 支出，refType=REFUND）
+        WalletTransactions tx = new WalletTransactions();
+        tx.setUserId(afterSale.getUserId());
+        tx.setOrderId(afterSale.getOrderId());
+        tx.setDirection(TX_EXPENSE);
+        tx.setAmount(amount);
+        tx.setBalanceAfter(null);
+        tx.setRefNo(refund.getRefundNo());
+        tx.setRefType("REFUND");
+        tx.setRemark(remark == null || remark.isBlank() ? "退款给买家" : remark);
+        tx.setDeleted(0);
+        tx.setCreatedAt(LocalDateTime.now());
+        tx.setUpdatedAt(LocalDateTime.now());
+        walletTransactionsMapper.insert(tx);
+        // 售后单推进到已完成(3)
+        afterSaleMapper.updateStatus(afterSale.getId(), AFTER_SALE_DONE);
+        // 订单关闭：REFUNDING(5) --REFUND_DONE--> CLOSED(6)
+        orderApi.refundDone(afterSale.getOrderId());
+        // 退货退款(type=2)：归还库存（仅退款不归还）
+        if (Objects.equals(afterSale.getType(), 2)
+                && snapshot.getProductId() != null && snapshot.getQuantity() != null) {
+            productApi.restoreStock(snapshot.getProductId(), snapshot.getQuantity());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void rejectAfterSale(String afterNo, Long adminId, String remark) {
+        if (afterNo == null || afterNo.isBlank() || adminId == null) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "驳回参数非法");
+        }
+        AfterSale afterSale = afterSaleMapper.selectByAfterNo(afterNo);
+        if (afterSale == null) {
+            throw new BizException(ErrorCode.PAY_CREATE_FAIL, "售后单不存在");
+        }
+        // 幂等：已驳回(4) 直接返回
+        if (Objects.equals(afterSale.getStatus(), AFTER_SALE_REJECTED)) {
+            return;
+        }
+        if (Objects.equals(afterSale.getStatus(), AFTER_SALE_DONE)) {
+            throw new BizException(ErrorCode.BIZ_REJECTED, "售后单已完成，不可驳回");
+        }
+        if (afterSale.getStatus() != AFTER_SALE_PENDING
+                && afterSale.getStatus() != 1 && afterSale.getStatus() != 2) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, "售后单状态非法（不可执行驳回）");
+        }
+        // 仲裁驳回：售后单置已驳回(4)，纠纷关闭 → 订单 CLOSED(6)（无资金动作）
+        afterSaleMapper.updateStatus(afterSale.getId(), AFTER_SALE_REJECTED);
+        orderApi.refundDone(afterSale.getOrderId());
     }
 }
