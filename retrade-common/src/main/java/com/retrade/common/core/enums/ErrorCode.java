@@ -26,6 +26,7 @@ public enum ErrorCode {
     CONFLICT("A0005", "状态冲突（重复操作）", 409),
     BIZ_REJECTED("A0006", "业务规则拒绝", 422),
     RATE_LIMITED("A0007", "请求过快", 429),
+    SENSITIVE_WORD("A0008", "内容包含敏感词", 422),
     SERVER_ERROR("A0500", "服务器内部错误", 500),
 
     // ===== 用户 / 账号 / 地址（A1xxx） =====
