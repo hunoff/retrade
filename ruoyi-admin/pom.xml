@@ -82,6 +82,18 @@
             <artifactId>retrade-product</artifactId>
         </dependency>
 
+        <!-- 闲转交易模块（购物车 / 订单 / 状态机 / 打款 / 售后）-->
+        <dependency>
+            <groupId>com.retrade</groupId>
+            <artifactId>retrade-trade</artifactId>
+        </dependency>
+
+        <!-- 闲转支付模块（PaymentGateway 沙箱 / 担保托管 / 幂等回调）-->
+        <dependency>
+            <groupId>com.retrade</groupId>
+            <artifactId>retrade-payment</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>
