@@ -38,7 +38,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             "/api/v1/auth/register",
             "/api/v1/auth/login",
             "/api/v1/auth/refresh",
-            "/api/v1/auth/logout");
+            "/api/v1/auth/logout",
+            // 公开读接口：类目树（P0 契约 §4.10）
+            "/api/v1/categories");
 
     private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
