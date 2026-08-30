@@ -1,5 +1,6 @@
 package com.retrade.admin.service;
 
+import com.retrade.admin.dto.AdminDashboardVO;
 import com.retrade.admin.dto.AdminOrderDetailVO;
 import com.retrade.admin.dto.ArbitrateResultVO;
 import com.retrade.common.api.dto.AuditResultVO;
@@ -46,4 +47,30 @@ public interface AdminService {
      */
     ArbitrateResultVO arbitrateOrder(Long adminId, Long orderId, String decision,
                                       String reason, int buyerDelta, int sellerDelta);
+
+    /**
+     * 管理后台数据看板（M4 步骤7）：注册用户 / 成交 GMV / 订单 / 纠纷 四项聚合指标。
+     * 结果以 Redis 缓存 5 分钟（key {@code retrade:admin:dashboard}），过期回源。
+     */
+    AdminDashboardVO getDashboard();
+
+    /**
+     * 管理员新建类目（M4 步骤7 类目配置）：委托 {@code ProductApi.createCategory} 执行领域校验与落库，
+     * 本方法补充写 {@code admin_operation_log} 留痕。
+     *
+     * @return 新类目 id
+     */
+    long createCategory(Long adminId, String name, Long parentId, Integer level, Integer sort);
+
+    /**
+     * 管理员更新类目（M4 步骤7 类目配置）：委托 {@code ProductApi.updateCategory}，
+     * 补充写 {@code admin_operation_log} 留痕。
+     */
+    void updateCategory(Long adminId, Long id, String name, Integer sort);
+
+    /**
+     * 管理员逻辑删除类目（M4 步骤7 类目配置）：委托 {@code ProductApi.deleteCategory}，
+     * 补充写 {@code admin_operation_log} 留痕。
+     */
+    void deleteCategory(Long adminId, Long id);
 }

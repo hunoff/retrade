@@ -338,6 +338,23 @@ public class ProductServiceImpl implements ProductService {
         };
     }
 
+    // ===== 管理员类目配置（M4 步骤7，委托 CategoryServiceImpl 执行领域校验） =====
+
+    @Override
+    public long createCategory(String name, Long parentId, Integer level, Integer sort) {
+        return categoryService.createCategory(name, parentId, level, sort);
+    }
+
+    @Override
+    public void updateCategory(Long id, String name, Integer sort) {
+        categoryService.updateCategory(id, name, sort);
+    }
+
+    @Override
+    public void deleteCategory(Long id) {
+        categoryService.deleteCategory(id);
+    }
+
     // ===== 跨模块契约（交易域下单调用） =====
 
     @Override

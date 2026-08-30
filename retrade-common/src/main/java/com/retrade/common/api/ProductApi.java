@@ -107,6 +107,33 @@ public interface ProductApi {
      */
     AuditResultVO audit(Long adminId, Long productId, String action, String reason);
 
+    /**
+     * 管理员新建类目（M4 步骤7 类目配置）。
+     *
+     * @param name     类目名称（非空）
+     * @param parentId 父级 id；一级类目传 0
+     * @param level    1 一级 / 2 二级
+     * @param sort     排序权重（可空，默认 0）
+     * @return 新类目 id
+     * @throws com.retrade.common.core.exception.BizException 参数非法 / 父级不存在（A2005）
+     */
+    long createCategory(String name, Long parentId, Integer level, Integer sort);
+
+    /**
+     * 管理员更新类目（M4 步骤7 类目配置）：仅改名称与排序。
+     *
+     * @throws com.retrade.common.core.exception.BizException 类目不存在 → A2005
+     */
+    void updateCategory(Long id, String name, Integer sort);
+
+    /**
+     * 管理员逻辑删除类目（M4 步骤7 类目配置）。一级类目若仍有子项则拒绝。
+     *
+     * @throws com.retrade.common.core.exception.BizException 类目不存在 → A2005；含子项 → A0006
+     */
+    void deleteCategory(Long id);
+
+
     /** 搜索商品项：Product 投影，供搜索模块做高亮与卖家补全 */
     class ProductSearchItem {
         public Long id;

@@ -4,7 +4,10 @@ import com.retrade.product.domain.Category;
 import com.retrade.product.dto.CategoryTreeNodeVO;
 import com.retrade.product.mapper.CategoryMapper;
 import com.retrade.product.service.CategoryService;
+import com.retrade.common.core.enums.ErrorCode;
+import com.retrade.common.core.exception.BizException;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -68,5 +71,58 @@ public class CategoryServiceImpl implements CategoryService {
                 category.getLevel(),
                 category.getSort(),
                 children.stream().map(child -> toNode(child, List.of())).toList());
+    }
+
+    @Override
+    public long createCategory(String name, Long parentId, Integer level, Integer sort) {
+        if (!StringUtils.hasText(name)) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "类目名称不能为空");
+        }
+        if (level == null || (level != 1 && level != 2)) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "类目层级仅可为 1(一级) 或 2(二级)");
+        }
+        Long pid = (parentId == null) ? 0L : parentId;
+        if (level == 1) {
+            pid = 0L;
+        } else {
+            // 二级类目：parentId 必须指向存在的一级类目
+            Category parent = categoryMapper.selectById(pid);
+            if (parent == null || !Objects.equals(parent.getLevel(), 1)) {
+                throw new BizException(ErrorCode.CATEGORY_NOT_FOUND, "父级类目不存在或不是一级类目");
+            }
+        }
+        Category category = new Category();
+        category.setParentId(pid);
+        category.setName(name.trim());
+        category.setLevel(level);
+        category.setSort(sort == null ? 0 : sort);
+        category.setDeleted(0);
+        categoryMapper.insert(category);
+        return category.getId();
+    }
+
+    @Override
+    public void updateCategory(Long id, String name, Integer sort) {
+        if (!StringUtils.hasText(name)) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "类目名称不能为空");
+        }
+        Category existing = categoryMapper.selectById(id);
+        if (existing == null) {
+            throw new BizException(ErrorCode.CATEGORY_NOT_FOUND);
+        }
+        categoryMapper.updateById(id, name.trim(), sort == null ? existing.getSort() : sort);
+    }
+
+    @Override
+    public void deleteCategory(Long id) {
+        Category existing = categoryMapper.selectById(id);
+        if (existing == null) {
+            throw new BizException(ErrorCode.CATEGORY_NOT_FOUND);
+        }
+        // 一级类目若仍含子类目则拒绝删除，避免孤儿类目
+        if (Objects.equals(existing.getLevel(), 1) && categoryMapper.countByParentId(id) > 0) {
+            throw new BizException(ErrorCode.BIZ_REJECTED, "该类目下存在子项，无法删除");
+        }
+        categoryMapper.deleteById(id);
     }
 }

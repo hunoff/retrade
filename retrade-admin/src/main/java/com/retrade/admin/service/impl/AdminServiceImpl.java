@@ -1,9 +1,11 @@
 package com.retrade.admin.service.impl;
 
 import com.retrade.admin.domain.AdminOpLog;
+import com.retrade.admin.dto.AdminDashboardVO;
 import com.retrade.admin.dto.AdminOrderDetailVO;
 import com.retrade.admin.dto.ArbitrateResultVO;
 import com.retrade.admin.mapper.AdminOpLogMapper;
+import com.retrade.admin.mapper.DashboardMapper;
 import com.retrade.admin.service.AdminService;
 import com.retrade.common.api.CreditApi;
 import com.retrade.common.api.NotifyApi;
@@ -18,10 +20,13 @@ import com.retrade.common.core.exception.BizException;
 import com.retrade.common.event.ProductAuditEvent;
 import com.retrade.common.event.RetradeEventPublisher;
 import com.retrade.common.order.OrderStatus;
+import com.ruoyi.common.core.redis.RedisCache;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 平台管理后台业务实现（M4 步骤5/6）。
@@ -41,6 +46,8 @@ public class AdminServiceImpl implements AdminService {
     private final CreditApi creditApi;
     private final RetradeEventPublisher eventPublisher;
     private final AdminOpLogMapper adminOpLogMapper;
+    private final DashboardMapper dashboardMapper;
+    private final RedisCache redisCache;
 
     public AdminServiceImpl(ProductApi productApi,
                             UserApi userApi,
@@ -49,7 +56,9 @@ public class AdminServiceImpl implements AdminService {
                             OrderApi orderApi,
                             CreditApi creditApi,
                             RetradeEventPublisher eventPublisher,
-                            AdminOpLogMapper adminOpLogMapper) {
+                            AdminOpLogMapper adminOpLogMapper,
+                            DashboardMapper dashboardMapper,
+                            RedisCache redisCache) {
         this.productApi = productApi;
         this.userApi = userApi;
         this.notifyApi = notifyApi;
@@ -58,6 +67,8 @@ public class AdminServiceImpl implements AdminService {
         this.creditApi = creditApi;
         this.eventPublisher = eventPublisher;
         this.adminOpLogMapper = adminOpLogMapper;
+        this.dashboardMapper = dashboardMapper;
+        this.redisCache = redisCache;
     }
 
     @Override
@@ -199,5 +210,72 @@ public class AdminServiceImpl implements AdminService {
         log.setCreatedAt(now);
         log.setUpdatedAt(now);
         adminOpLogMapper.insert(log);
+    }
+
+    private static final String DASHBOARD_CACHE_KEY = "retrade:admin:dashboard";
+    private static final long DASHBOARD_CACHE_TTL_MINUTES = 5;
+
+    @Override
+    public AdminDashboardVO getDashboard() {
+        // 缓存优先：看板为只读聚合，5 分钟内复用，降低对主库的压力
+        AdminDashboardVO cached = redisCache.getCacheObject(DASHBOARD_CACHE_KEY);
+        if (cached != null) {
+            return cached;
+        }
+
+        LocalDateTime sevenDaysAgo = LocalDateTime.now().minusDays(7);
+
+        long membersTotal = dashboardMapper.countMembers();
+        long membersToday = dashboardMapper.countMembersToday();
+        long members7d = dashboardMapper.countMembersSince(sevenDaysAgo);
+
+        BigDecimal gmvTotal = dashboardMapper.sumGmvPaid();
+        BigDecimal gmvToday = dashboardMapper.sumGmvPaidToday();
+
+        long ordersTotal = dashboardMapper.countOrders();
+        long ordersToday = dashboardMapper.countOrdersToday();
+        long pendingShipment = dashboardMapper.countOrdersByStatus(OrderStatus.PAID.ordinal());
+        long pendingReceipt = dashboardMapper.countOrdersByStatus(OrderStatus.SHIPPED.ordinal());
+
+        long refundOrders = dashboardMapper.countRefundOrders();
+        long pendingRefund = dashboardMapper.countOrdersByStatus(OrderStatus.REFUNDING.ordinal());
+        double disputeRate = ordersTotal > 0 ? (double) refundOrders / ordersTotal : 0d;
+
+        AdminDashboardVO vo = new AdminDashboardVO();
+        vo.setRegistrations(new AdminDashboardVO.RegistrationStat(membersTotal, membersToday, members7d));
+        vo.setGmv(new AdminDashboardVO.GmvStat(gmvTotal, gmvToday));
+        vo.setOrders(new AdminDashboardVO.OrderStat(ordersTotal, ordersToday, pendingShipment, pendingReceipt));
+        vo.setDisputes(new AdminDashboardVO.DisputeStat(refundOrders, pendingRefund, round4(disputeRate)));
+        vo.setGeneratedAt(LocalDateTime.now().toString());
+
+        redisCache.setCacheObject(DASHBOARD_CACHE_KEY, vo, (int) DASHBOARD_CACHE_TTL_MINUTES, TimeUnit.MINUTES);
+        return vo;
+    }
+
+    private static double round4(double v) {
+        return Math.round(v * 10000d) / 10000d;
+    }
+
+    @Override
+    public long createCategory(Long adminId, String name, Long parentId, Integer level, Integer sort) {
+        long newId = productApi.createCategory(name, parentId, level, sort);
+        String detail = (level != null && level == 1 ? "一级:" : "二级:")
+                + (name == null ? "" : name.trim())
+                + (parentId != null ? "|parent=" + parentId : "");
+        insertOpLog(adminId, "create_category", "category", newId, detail);
+        return newId;
+    }
+
+    @Override
+    public void updateCategory(Long adminId, Long id, String name, Integer sort) {
+        productApi.updateCategory(id, name, sort);
+        insertOpLog(adminId, "update_category", "category", id,
+                (name == null ? "" : name.trim()) + (sort != null ? "|sort=" + sort : ""));
+    }
+
+    @Override
+    public void deleteCategory(Long adminId, Long id) {
+        productApi.deleteCategory(id);
+        insertOpLog(adminId, "delete_category", "category", id, null);
     }
 }
