@@ -31,5 +31,11 @@
         </dependency>
         <!-- 跨模块服务接口（PaymentApi/TradeApi）定义在 retrade-common，避免 trade↔payment Maven 循环依赖；
              本模块直接注入 retrade-common 中的接口，由 retrade-payment 的实现类在同一 JVM 内提供 Bean。 -->
+        <!-- 测试：JUnit5 + Mockito（M5 步骤1 引入） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

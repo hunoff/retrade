@@ -53,5 +53,11 @@
             <artifactId>aspectjweaver</artifactId>
             <version>1.9.25.1</version>
         </dependency>
+        <!-- 测试：JUnit5 + Mockito（M5 步骤1 引入） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>
