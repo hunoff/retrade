@@ -4,6 +4,8 @@ import com.retrade.common.api.OrderApi;
 import com.retrade.common.api.dto.OrderSnapshot;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
+import com.retrade.common.event.OrderPaidEvent;
+import com.retrade.common.event.RetradeEventPublisher;
 import com.retrade.common.order.OrderEvent;
 import com.retrade.common.order.OrderStateMachine;
 import com.retrade.common.order.OrderStatus;
@@ -28,10 +30,13 @@ public class OrderApiImpl implements OrderApi {
 
     private final OrderMapper orderMapper;
     private final OrderStatusLogMapper orderStatusLogMapper;
+    private final RetradeEventPublisher eventPublisher;
 
-    public OrderApiImpl(OrderMapper orderMapper, OrderStatusLogMapper orderStatusLogMapper) {
+    public OrderApiImpl(OrderMapper orderMapper, OrderStatusLogMapper orderStatusLogMapper,
+                        RetradeEventPublisher eventPublisher) {
         this.orderMapper = orderMapper;
         this.orderStatusLogMapper = orderStatusLogMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -61,6 +66,9 @@ public class OrderApiImpl implements OrderApi {
         orderMapper.updateStatus(orderId, target.ordinal());
         orderMapper.updatePaidAt(orderId, LocalDateTime.now());
         writeLog(orderId, current, target.ordinal(), "payment", "支付成功，进入担保托管");
+        // 发布订单支付成功事件，驱动通知模块生成「请尽快发货」站内信（M5 补完）
+        eventPublisher.publish(new OrderPaidEvent(this, orderId,
+                order.getBuyerId(), order.getSellerId()));
     }
 
     @Override

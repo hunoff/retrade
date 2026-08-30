@@ -8,6 +8,10 @@ import com.retrade.common.api.UserApi;
 import com.retrade.common.api.dto.AddressSnapshot;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
+import com.retrade.common.event.AfterSaleCreatedEvent;
+import com.retrade.common.event.OrderCancelledEvent;
+import com.retrade.common.event.OrderConfirmedEvent;
+import com.retrade.common.event.RetradeEventPublisher;
 import com.retrade.common.order.OrderEvent;
 import com.retrade.common.order.OrderStateMachine;
 import com.retrade.common.order.OrderStatus;
@@ -62,11 +66,13 @@ public class OrderServiceImpl implements OrderService {
     private final StockLockManager stockLockManager;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
+    private final RetradeEventPublisher eventPublisher;
 
     public OrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
                             OrderStatusLogMapper orderStatusLogMapper, ProductApi productApi,
                             UserApi userApi, PaymentApi paymentApi, StockLockManager stockLockManager,
-                            StringRedisTemplate redisTemplate, ObjectMapper objectMapper) {
+                            StringRedisTemplate redisTemplate, ObjectMapper objectMapper,
+                            RetradeEventPublisher eventPublisher) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.orderStatusLogMapper = orderStatusLogMapper;
@@ -76,6 +82,7 @@ public class OrderServiceImpl implements OrderService {
         this.stockLockManager = stockLockManager;
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -254,6 +261,9 @@ public class OrderServiceImpl implements OrderService {
         orderStatusLogMapper.insert(log);
         // BR1 担保打款：把托管资金结算给卖家，并写 wallet_transactions 账本
         paymentApi.settle(orderId, order.getSellerId(), order.getAmount());
+        // 发布订单完成事件，驱动通知模块生成「款项已结算」站内信（M5 补完）
+        eventPublisher.publish(new OrderConfirmedEvent(this, orderId,
+                order.getBuyerId(), order.getSellerId()));
         return new ConfirmReceiveResultVO(orderId, order.getOrderNo(), target, now);
     }
 
@@ -320,6 +330,9 @@ public class OrderServiceImpl implements OrderService {
         orderStatusLogMapper.insert(log);
         // BR3 释放库存：把下单时扣减的库存还给商品（DB 增量 + 刷新 Redis 镜像）
         productApi.restoreStock(order.getProductId(), order.getQuantity());
+        // 发布订单取消事件，驱动通知模块生成「订单已取消」站内信（M5 补完）
+        eventPublisher.publish(new OrderCancelledEvent(this, order.getId(),
+                order.getBuyerId(), order.getSellerId()));
         return new CancelOrderResultVO(order.getId(), order.getOrderNo(), target);
     }
 
@@ -372,6 +385,9 @@ public class OrderServiceImpl implements OrderService {
         // 落 after_sale 记录（status=0 待处理）；同事务：订单状态变更与售后单要么都成要么都回滚
         String afterNo = paymentApi.createAfterSale(orderId, memberId, req.getType(),
                 req.getReason(), refundAmount);
+        // 发布售后创建事件，驱动通知模块生成「买家发起售后」站内信（M5 补完）
+        eventPublisher.publish(new AfterSaleCreatedEvent(this, afterNo, orderId,
+                order.getBuyerId(), order.getSellerId(), req.getType()));
         return new ApplyRefundResultVO(orderId, order.getOrderNo(), afterNo, target, refundAmount);
     }
 }
