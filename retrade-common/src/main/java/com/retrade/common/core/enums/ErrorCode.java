@@ -57,6 +57,10 @@ public enum ErrorCode {
     ORDER_DUP("A3006", "重复下单（幂等拦截）", 409),
     ADDRESS_MISSING("A3007", "收货地址缺失/非本人", 400),
 
+    // ===== 沟通 / 私信 IM（A3xxx 扩展） =====
+    CONVERSATION_NOT_FOUND("A3009", "会话不存在", 404),
+    CONVERSATION_NOT_MEMBER("A3008", "非会话成员，无权操作", 403),
+
     // ===== 支付 / 回调（A4xxx） =====
     PAY_CREATE_FAIL("A4001", "支付单创建失败", 500),
     PAY_FAILED("A4002", "支付失败", 400),
