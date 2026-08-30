@@ -31,4 +31,12 @@ public interface UserApi {
      * @return member.id → 卖家公开概要（不存在的 id 不出现在 map 中）
      */
     Map<Long, SellerBrief> getSellerBriefs(Set<Long> sellerIds);
+
+    /**
+     * 取会员角色码（RBAC 校验用，retrade-common 的 {@code RequireAdmin} 切面调用）。
+     *
+     * @param memberId member.id
+     * @return 角色码（0 普通 / 1 认证商家 / 2 平台管理员）；会员不存在返回 null
+     */
+    Integer getMemberRole(Long memberId);
 }

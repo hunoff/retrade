@@ -279,6 +279,12 @@ public class UserServiceImpl implements UserService {
         return member;
     }
 
+    @Override
+    public Integer getMemberRole(Long memberId) {
+        Member member = requireMember(memberId);
+        return member.getRole();
+    }
+
     /** 取地址并强制校验归属（mapper 的 selectById 未带 userId 条件，必须在此兜底） */
     private UserAddress requireOwnAddress(Long memberId, Long id) {
         UserAddress address = userAddressService.selectById(id, memberId);

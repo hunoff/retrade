@@ -68,4 +68,12 @@ public interface UserService extends UserApi {
      * 封禁 / 解禁用户（status：0 禁用 / 1 正常）。幂等：状态相同直接返回。禁止操作自己。
      */
     void updateUserStatus(Long adminId, Long userId, int status);
+
+    /**
+     * 取会员角色码（RBAC 校验用，retrade-common 的 {@code RequireAdmin} 切面调用）。
+     *
+     * @param memberId member.id
+     * @return 角色码（0 普通 / 1 认证商家 / 2 平台管理员）
+     */
+    Integer getMemberRole(Long memberId);
 }

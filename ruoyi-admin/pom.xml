@@ -106,6 +106,18 @@
             <artifactId>retrade-message</artifactId>
         </dependency>
 
+        <!-- 闲转通知模块（站内信 / 邮件沙箱 / 系统通知）-->
+        <dependency>
+            <groupId>com.retrade</groupId>
+            <artifactId>retrade-notify</artifactId>
+        </dependency>
+
+        <!-- 闲转管理后台模块（用户管理 / 商品审核 / 订单仲裁 / 数据看板）-->
+        <dependency>
+            <groupId>com.retrade</groupId>
+            <artifactId>retrade-admin</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>

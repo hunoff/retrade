@@ -220,6 +220,20 @@
                 <version>${ruoyi.version}</version>
             </dependency>
 
+            <!-- 闲转通知模块（站内信/邮件沙箱/系统通知 + 事件消费，M4 步骤1 引入） -->
+            <dependency>
+                <groupId>com.retrade</groupId>
+                <artifactId>retrade-notify</artifactId>
+                <version>${ruoyi.version}</version>
+            </dependency>
+
+            <!-- 闲转管理后台模块（用户管理/商品审核/订单仲裁/数据看板，M4 步骤1 引入） -->
+            <dependency>
+                <groupId>com.retrade</groupId>
+                <artifactId>retrade-admin</artifactId>
+                <version>${ruoyi.version}</version>
+            </dependency>
+
             <!-- MinIO 对象存储（商品图/头像上传，M1 步骤6 引入） -->
             <dependency>
                 <groupId>io.minio</groupId>
@@ -244,6 +258,8 @@
         <module>retrade-payment</module>
         <module>retrade-search</module>
         <module>retrade-message</module>
+        <module>retrade-notify</module>
+        <module>retrade-admin</module>
     </modules>
     <packaging>pom</packaging>
 

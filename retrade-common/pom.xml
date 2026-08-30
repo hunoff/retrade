@@ -45,5 +45,13 @@
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt</artifactId>
         </dependency>
+        <!-- AOP：AdminAuthAspect（@RequireAdmin RBAC 切面）所需。
+             spring-boot-starter-aop:4.1.0 在配置源不可达，改用 aspectjweaver（已缓存）提供 @Aspect 支持，
+             spring-aop 已由 spring-context 传递引入；AopAutoConfiguration 在 aspectj 存在时自动激活。 -->
+        <dependency>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjweaver</artifactId>
+            <version>1.9.25.1</version>
+        </dependency>
     </dependencies>
 </project>
