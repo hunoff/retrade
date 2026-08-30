@@ -1,5 +1,8 @@
 package com.retrade.admin.controller;
 
+import com.retrade.admin.dto.AdminOrderDetailVO;
+import com.retrade.admin.dto.ArbitrateRequest;
+import com.retrade.admin.dto.ArbitrateResultVO;
 import com.retrade.admin.dto.AuditRequest;
 import com.retrade.admin.dto.BanUserRequest;
 import com.retrade.admin.service.AdminService;
@@ -9,6 +12,7 @@ import com.retrade.common.core.domain.Result;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -60,5 +64,33 @@ public class AdminController {
         }
         adminService.banUser(adminId, userId, request.getStatus(), request.getReason());
         return Result.success();
+    }
+
+    /**
+     * 后台查看纠纷订单详情（仲裁前查看）。
+     */
+    @RequireAdmin
+    @GetMapping("/orders/{orderId}")
+    public Result<AdminOrderDetailVO> orderDetail(@AuthenticationPrincipal Long adminId,
+                                                  @PathVariable Long orderId) {
+        return Result.success(adminService.getOrderDetail(orderId));
+    }
+
+    /**
+     * 纠纷仲裁（M4 步骤6）：buyer_wins 退款买家并关单 / seller_wins 关单不退；
+     * 按请求对买卖双方做信用分调整，并向双方发系统通知，写 admin_operation_log。
+     */
+    @RequireAdmin
+    @PostMapping("/orders/{orderId}/arbitrate")
+    public Result<ArbitrateResultVO> arbitrate(@AuthenticationPrincipal Long adminId,
+                                              @PathVariable Long orderId,
+                                              @RequestBody ArbitrateRequest request) {
+        if (request == null) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "请求体不能为空");
+        }
+        ArbitrateResultVO result = adminService.arbitrateOrder(adminId, orderId,
+                request.getDecision(), request.getReason(),
+                request.getBuyerCreditDelta(), request.getSellerCreditDelta());
+        return Result.success(result);
     }
 }

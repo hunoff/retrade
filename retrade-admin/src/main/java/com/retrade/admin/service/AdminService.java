@@ -1,5 +1,7 @@
 package com.retrade.admin.service;
 
+import com.retrade.admin.dto.AdminOrderDetailVO;
+import com.retrade.admin.dto.ArbitrateResultVO;
 import com.retrade.common.api.dto.AuditResultVO;
 
 /**
@@ -25,4 +27,23 @@ public interface AdminService {
      * @param status 0 禁用 / 1 正常
      */
     void banUser(Long adminId, Long userId, int status, String reason);
+
+    /**
+     * 后台查看纠纷订单详情（仲裁前查看）：组合订单快照与订单状态。
+     */
+    AdminOrderDetailVO getOrderDetail(Long orderId);
+
+    /**
+     * 纠纷仲裁（M4 步骤6）：
+     * <ul>
+     *   <li>{@code buyer_wins}：调 {@code PaymentApi.refund} 退款买家 + 关单；</li>
+     *   <li>{@code seller_wins}：调 {@code PaymentApi.rejectAfterSale} 关单（不退款）；</li>
+     * </ul>
+     * 均按请求对买卖双方做信用分调整（{@code CreditApi.changeCredit}），并向双方发系统通知，
+     * 并写 {@code admin_operation_log} 留痕。仅 {@code REFUNDING(5)} 订单可仲裁。
+     *
+     * @return 仲裁结果（含 after_no 与是否退款）
+     */
+    ArbitrateResultVO arbitrateOrder(Long adminId, Long orderId, String decision,
+                                      String reason, int buyerDelta, int sellerDelta);
 }

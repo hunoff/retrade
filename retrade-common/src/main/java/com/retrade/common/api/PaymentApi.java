@@ -92,4 +92,15 @@ public interface PaymentApi {
      * @throws com.retrade.common.core.exception.BizException 售后单不存在 → A4001；已完成不可驳回 → A0006；状态非法 → A3003
      */
     void rejectAfterSale(String afterNo, Long adminId, String remark);
+
+    /**
+     * 取订单当前在途售后单号（用于后台纠纷仲裁）。
+     *
+     * <p>返回该订单状态为「待处理/卖家同意/仲裁中」(0/1/2) 的最新一条 {@code after_sale} 的
+     * {@code after_no}；无在途售后单（已全部完成或驳回、或从未发起）时返回 {@code null}。</p>
+     *
+     * @param orderId 订单主键
+     * @return 在途售后单号；无则 {@code null}
+     */
+    String getActiveAfterNo(Long orderId);
 }

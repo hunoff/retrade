@@ -24,4 +24,9 @@ public interface PaymentService extends PaymentApi {
      * @param callbackBody 渠道回调原文（留存备查）
      */
     void handleCallback(String paymentNo, String callbackBody);
+
+    /**
+     * 取订单当前在途售后单号（实现 {@link PaymentApi#getActiveAfterNo}，供后台纠纷仲裁）。
+     */
+    String getActiveAfterNo(Long orderId);
 }

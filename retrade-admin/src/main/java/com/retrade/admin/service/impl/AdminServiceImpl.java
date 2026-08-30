@@ -1,26 +1,33 @@
 package com.retrade.admin.service.impl;
 
 import com.retrade.admin.domain.AdminOpLog;
+import com.retrade.admin.dto.AdminOrderDetailVO;
+import com.retrade.admin.dto.ArbitrateResultVO;
 import com.retrade.admin.mapper.AdminOpLogMapper;
 import com.retrade.admin.service.AdminService;
+import com.retrade.common.api.CreditApi;
+import com.retrade.common.api.NotifyApi;
+import com.retrade.common.api.OrderApi;
+import com.retrade.common.api.PaymentApi;
 import com.retrade.common.api.ProductApi;
 import com.retrade.common.api.UserApi;
-import com.retrade.common.api.NotifyApi;
 import com.retrade.common.api.dto.AuditResultVO;
+import com.retrade.common.api.dto.OrderSnapshot;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
 import com.retrade.common.event.ProductAuditEvent;
 import com.retrade.common.event.RetradeEventPublisher;
+import com.retrade.common.order.OrderStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
 /**
- * 平台管理后台业务实现（M4 步骤5）。
+ * 平台管理后台业务实现（M4 步骤5/6）。
  *
- * <p>商品审核与用户封禁均委托对应域的跨模块契约执行核心动作（状态变更 / 信用 / 库存），
- * 本服务负责「后台专属」职责：写 {@code admin_operation_log} 留痕、发布领域事件触发通知。
+ * <p>商品审核、用户封禁、纠纷仲裁均委托对应域的跨模块契约执行核心动作（状态变更 / 信用 / 库存 / 退款），
+ * 本服务负责「后台专属」职责：写 {@code admin_operation_log} 留痕、发布领域事件或直发通知。
  * 与域服务同 Spring 上下文、同 DataSource，{@code @Transactional} 互相加入同一物理事务，原子一致。</p>
  */
 @Service
@@ -29,17 +36,26 @@ public class AdminServiceImpl implements AdminService {
     private final ProductApi productApi;
     private final UserApi userApi;
     private final NotifyApi notifyApi;
+    private final PaymentApi paymentApi;
+    private final OrderApi orderApi;
+    private final CreditApi creditApi;
     private final RetradeEventPublisher eventPublisher;
     private final AdminOpLogMapper adminOpLogMapper;
 
     public AdminServiceImpl(ProductApi productApi,
                             UserApi userApi,
                             NotifyApi notifyApi,
+                            PaymentApi paymentApi,
+                            OrderApi orderApi,
+                            CreditApi creditApi,
                             RetradeEventPublisher eventPublisher,
                             AdminOpLogMapper adminOpLogMapper) {
         this.productApi = productApi;
         this.userApi = userApi;
         this.notifyApi = notifyApi;
+        this.paymentApi = paymentApi;
+        this.orderApi = orderApi;
+        this.creditApi = creditApi;
         this.eventPublisher = eventPublisher;
         this.adminOpLogMapper = adminOpLogMapper;
     }
@@ -78,6 +94,97 @@ public class AdminServiceImpl implements AdminService {
                 ? reason.trim()
                 : (status == 0 ? "您的账号已被平台封禁" : "您的账号已恢复为正常状态");
         notifyApi.notify(userId, 5, title, content, "user", userId);
+    }
+
+    @Override
+    public AdminOrderDetailVO getOrderDetail(Long orderId) {
+        OrderSnapshot snap = orderApi.getSnapshot(orderId);
+        if (snap == null) {
+            throw new BizException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        Integer status = orderApi.getStatus(orderId);
+        return new AdminOrderDetailVO(snap.getOrderId(), snap.getOrderNo(), snap.getProductId(),
+                snap.getQuantity(), snap.getBuyerId(), snap.getSellerId(), status);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ArbitrateResultVO arbitrateOrder(Long adminId, Long orderId, String decision,
+                                            String reason, int buyerDelta, int sellerDelta) {
+        if (decision == null || (!"buyer_wins".equals(decision) && !"seller_wins".equals(decision))) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "decision 仅可为 buyer_wins / seller_wins");
+        }
+        boolean buyerWins = "buyer_wins".equals(decision);
+
+        // 仅退款中(REFUNDING=5) 订单可仲裁
+        Integer status = orderApi.getStatus(orderId);
+        if (status == null) {
+            throw new BizException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        if (status != OrderStatus.REFUNDING.ordinal()) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, "仅退款中订单可仲裁");
+        }
+
+        // 解析在途售后单号
+        String afterNo = paymentApi.getActiveAfterNo(orderId);
+        if (afterNo == null) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, "该订单无在途售后单");
+        }
+
+        // 取买卖双方用于信用调整与通知
+        OrderSnapshot snap = orderApi.getSnapshot(orderId);
+        if (snap == null) {
+            throw new BizException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        String remark = (reason == null || reason.trim().isEmpty()) ? "平台仲裁：" + decision : reason.trim();
+
+        boolean refunded;
+        if (buyerWins) {
+            // 判买家胜：平台仲裁退款（operatorType=2），内部完成退款+关单+库存归还
+            paymentApi.refund(afterNo, adminId, 2, remark);
+            refunded = true;
+        } else {
+            // 判卖家胜：关单（不退款），纠纷关闭
+            paymentApi.rejectAfterSale(afterNo, adminId, remark);
+            refunded = false;
+        }
+
+        // 双方信用分调整（0 表示不调整）
+        if (buyerDelta != 0) {
+            creditApi.changeCredit(snap.getBuyerId(), buyerDelta,
+                    "纠纷仲裁(" + decision + ")：" + trimToNull(reason), "arbitration", orderId);
+        }
+        if (sellerDelta != 0) {
+            creditApi.changeCredit(snap.getSellerId(), sellerDelta,
+                    "纠纷仲裁(" + decision + ")：" + trimToNull(reason), "arbitration", orderId);
+        }
+
+        // 向买卖双方发仲裁结果通知（type=5 系统）
+        String title = buyerWins ? "仲裁结果：支持退款" : "仲裁结果：维持原判（不予退款）";
+        String buyerContent = buyerWins
+                ? String.format("平台已裁定订单 #%d 支持你的退款申请，款项将原路退回", orderId)
+                : String.format("平台已裁定订单 #%d 维持原判，不支持退款", orderId);
+        String sellerContent = buyerWins
+                ? String.format("平台已裁定订单 #%d 支持买家退款，款项将退回买家", orderId)
+                : String.format("平台已裁定订单 #%d 维持原判，纠纷已关闭", orderId);
+        notifyApi.notify(snap.getBuyerId(), 5, title, buyerContent, "order", orderId);
+        notifyApi.notify(snap.getSellerId(), 5, title, sellerContent, "order", orderId);
+
+        // 后台审计留痕
+        String detail = decision + "|refund=" + refunded
+                + "|buyerDelta=" + buyerDelta + "|sellerDelta=" + sellerDelta
+                + (reason != null && !reason.trim().isEmpty() ? "|" + reason.trim() : "");
+        insertOpLog(adminId, "arbitrate_order", "order", orderId, detail);
+
+        return new ArbitrateResultVO(orderId, decision, buyerWins, afterNo, refunded);
+    }
+
+    private static String trimToNull(String s) {
+        if (s == null) {
+            return null;
+        }
+        String t = s.trim();
+        return t.isEmpty() ? null : t;
     }
 
     private void insertOpLog(Long adminId, String action, String targetType, Long targetId, String detail) {

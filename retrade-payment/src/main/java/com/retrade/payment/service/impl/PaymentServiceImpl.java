@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -360,5 +361,25 @@ public class PaymentServiceImpl implements PaymentService {
         // 仲裁驳回：售后单置已驳回(4)，纠纷关闭 → 订单 CLOSED(6)（无资金动作）
         afterSaleMapper.updateStatus(afterSale.getId(), AFTER_SALE_REJECTED);
         orderApi.refundDone(afterSale.getOrderId());
+    }
+
+    @Override
+    public String getActiveAfterNo(Long orderId) {
+        if (orderId == null) {
+            return null;
+        }
+        // 取该订单全部未删除的售后单（按 id 倒序，最新在前），返回首条在途(0/1/2)的 after_no
+        List<AfterSale> list = afterSaleMapper.selectByOrderId(orderId);
+        if (list == null || list.isEmpty()) {
+            return null;
+        }
+        for (AfterSale as : list) {
+            Integer st = as.getStatus();
+            // 0 待处理 / 1 卖家同意 / 2 平台仲裁中 视为可仲裁（在途）
+            if (st != null && st < AFTER_SALE_DONE) {
+                return as.getAfterNo();
+            }
+        }
+        return null;
     }
 }
