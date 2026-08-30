@@ -61,6 +61,10 @@ public interface MemberMapper {
     @Update("UPDATE member SET status = #{status}, updated_at = NOW(3) WHERE id = #{id}")
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
 
+    /** BR5：调整信用分（余额由调用方计算，下限 0） */
+    @Update("UPDATE member SET credit_score = #{balance}, updated_at = NOW(3) WHERE id = #{id} AND deleted = 0")
+    int updateCreditScore(@Param("id") Long id, @Param("balance") int balance);
+
     @Update("UPDATE member SET last_login_at = NOW(3), updated_at = NOW(3) WHERE id = #{id}")
     int touchLastLogin(@Param("id") Long id);
 

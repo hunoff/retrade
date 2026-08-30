@@ -54,6 +54,8 @@ public class RetradeUserSecurityConfig {
                 .requestMatchers(PUBLIC_MATCHERS).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/products/*/inquiries").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/search").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/users/*/reviews").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/products/*/reviews").permitAll()
                 .requestMatchers("/ws/im/**").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
