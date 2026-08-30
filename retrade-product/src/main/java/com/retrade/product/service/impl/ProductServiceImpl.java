@@ -424,6 +424,17 @@ public class ProductServiceImpl implements ProductService {
         return result;
     }
 
+    @Override
+    public Map<Long, Long> getProductCategoryIds(Set<Long> productIds) {
+        Map<Long, Long> result = new java.util.LinkedHashMap<>();
+        if (productIds == null || productIds.isEmpty()) {
+            return result;
+        }
+        productMapper.selectCategoryByIds(productIds)
+                .forEach(p -> result.put(p.getId(), p.getCategoryId()));
+        return result;
+    }
+
     private ProductApi.ProductSearchItem toSearchItem(Product p) {
         int credit = p.getSellerCreditSnapshot() == null ? 0 : p.getSellerCreditSnapshot();
         int views = p.getViewCount() == null ? 0 : p.getViewCount();

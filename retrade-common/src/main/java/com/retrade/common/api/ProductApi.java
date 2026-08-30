@@ -86,6 +86,14 @@ public interface ProductApi {
      */
     Map<Long, String> getCategoryBriefs(Set<Long> categoryIds);
 
+    /**
+     * 批量取商品所属类目 id（规则版推荐：由收藏/浏览推导偏好类目用）。
+     *
+     * @param productIds 商品 id 集合
+     * @return 商品 id → 类目 id（不存在的 id 不出现在 map 中）
+     */
+    Map<Long, Long> getProductCategoryIds(Set<Long> productIds);
+
     /** 搜索商品项：Product 投影，供搜索模块做高亮与卖家补全 */
     class ProductSearchItem {
         public Long id;

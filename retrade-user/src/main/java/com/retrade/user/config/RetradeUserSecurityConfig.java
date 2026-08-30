@@ -53,6 +53,7 @@ public class RetradeUserSecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(PUBLIC_MATCHERS).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/products/*/inquiries").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/search").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
             .exceptionHandling(ex -> ex

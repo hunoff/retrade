@@ -161,6 +161,16 @@ public interface ProductMapper {
             + "</script>")
     long countBySearchParam(@Param("param") SearchParam param);
 
+    /**
+     * 批量取商品 id → 类目 id（规则版推荐推导偏好类目用，空集合返回空列表）。
+     * 只取 id 与 category_id 两列，避免整行映射开销。
+     */
+    @Select("<script>SELECT id, category_id FROM product WHERE deleted = 0 "
+            + "<if test='ids != null and ids.size() > 0'>"
+            + "AND id IN (<foreach collection='ids' item='id' open='' separator=',' close=''>#{id}</foreach>)</if>"
+            + "<if test='ids == null or ids.size() == 0'>AND 1 = 0</if></script>")
+    List<Product> selectCategoryByIds(@Param("ids") java.util.Set<Long> ids);
+
     /** 同类推荐：同卖家或同类目的在售商品，排除自己 */
     @Select("SELECT p.*, m.nickname AS seller_nickname, m.avatar AS seller_avatar, "
             + "m.credit_score AS seller_credit_score "
