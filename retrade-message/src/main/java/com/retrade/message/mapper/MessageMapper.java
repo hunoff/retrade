@@ -33,6 +33,9 @@ public interface MessageMapper {
                                        @Param("offset") int offset,
                                        @Param("limit") int limit);
 
+    @Select("SELECT * FROM message WHERE deleted = 0 AND id = #{id} LIMIT 1")
+    Message selectById(@Param("id") Long id);
+
     @Select("SELECT COUNT(1) FROM message WHERE deleted = 0 AND conversation_id = #{conversationId}")
     long countByConversation(@Param("conversationId") Long conversationId);
 

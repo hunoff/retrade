@@ -133,6 +133,25 @@ public class MessageService {
         return vos;
     }
 
+    /** 标记单条消息已读（在线即时投递后由 WebSocket 层调用） */
+    public void markRead(Long messageId) {
+        messageMapper.batchMarkRead(Collections.singletonList(messageId));
+    }
+
+    /** 取单条消息视图（在线投递后刷新已读态用） */
+    public MessageVO getById(Long messageId) {
+        Message m = messageMapper.selectById(messageId);
+        if (m == null) {
+            return null;
+        }
+        boolean grayed = false;
+        if (m.getType() != null && m.getType() == 2 && m.getRefProductId() != null) {
+            ProductSummary s = productApi.getSummary(m.getRefProductId());
+            grayed = (s == null || !s.isOnSale());
+        }
+        return toVO(m, grayed);
+    }
+
     // ===== 内部辅助 =====
 
     private MessageVO toVO(Message m, boolean refGrayed) {
