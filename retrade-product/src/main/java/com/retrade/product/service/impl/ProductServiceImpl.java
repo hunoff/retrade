@@ -1,6 +1,7 @@
 package com.retrade.product.service.impl;
 
 import com.retrade.common.api.ProductApi;
+import com.retrade.common.api.dto.AuditResultVO;
 import com.retrade.common.api.dto.SearchParam;
 import com.retrade.common.core.domain.PageVO;
 import com.retrade.common.core.enums.ErrorCode;
@@ -13,7 +14,6 @@ import com.retrade.product.domain.ConditionLevel;
 import com.retrade.product.domain.Product;
 import com.retrade.product.domain.ProductAuditLog;
 import com.retrade.product.domain.ProductWithSeller;
-import com.retrade.product.dto.AdminAuditResultVO;
 import com.retrade.product.dto.CategoryBriefVO;
 import com.retrade.product.dto.ProductCreateRequest;
 import com.retrade.product.dto.ProductDetailVO;
@@ -299,7 +299,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AdminAuditResultVO audit(Long adminId, Long productId, String action, String reason) {
+    public AuditResultVO audit(Long adminId, Long productId, String action, String reason) {
         ProductEvent event = resolveAuditEvent(action);
         // 封禁必须填违规原因（BR6 留痕）
         if (event == ProductEvent.BAN && (reason == null || reason.trim().isEmpty())) {
@@ -320,7 +320,8 @@ public class ProductServiceImpl implements ProductService {
         log.setReason(trimToNull(reason));
         auditLogMapper.insert(log);
 
-        return new AdminAuditResultVO(productId, action, next.getCode());
+        // 返回新状态与卖家 id，供 retrade-admin 写 admin_operation_log 并通知卖家
+        return new AuditResultVO(productId, product.getSellerId(), action, next.getCode());
     }
 
     /** 将审核动作字符串映射为状态机事件；非法动作抛 A2009 */

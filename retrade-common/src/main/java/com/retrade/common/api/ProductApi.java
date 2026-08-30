@@ -1,5 +1,6 @@
 package com.retrade.common.api;
 
+import com.retrade.common.api.dto.AuditResultVO;
 import com.retrade.common.api.dto.SearchParam;
 import com.retrade.common.api.dto.SellerBrief;
 import com.retrade.common.core.domain.PageVO;
@@ -93,6 +94,18 @@ public interface ProductApi {
      * @return 商品 id → 类目 id（不存在的 id 不出现在 map 中）
      */
     Map<Long, Long> getProductCategoryIds(Set<Long> productIds);
+
+    /**
+     * 管理员审核/封禁商品（BR6）：经状态机校验合法跃迁后变更状态，并写 {@code product_audit_log}。
+     *
+     * @param adminId  操作者 member.id（M4 平台管理员 role=2）
+     * @param productId 商品 id
+     * @param action   approve / reject / ban / off_shelf
+     * @param reason   违规原因（ban 必填，由实现方校验）
+     * @return 审核结果（含新状态与卖家 id，供调用方写 admin_operation_log 与通知）
+     * @throws com.retrade.common.core.exception.BizException 商品不存在 → A2001；非法跃迁 → A0006
+     */
+    AuditResultVO audit(Long adminId, Long productId, String action, String reason);
 
     /** 搜索商品项：Product 投影，供搜索模块做高亮与卖家补全 */
     class ProductSearchItem {

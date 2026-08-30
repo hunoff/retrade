@@ -39,4 +39,15 @@ public interface UserApi {
      * @return 角色码（0 普通 / 1 认证商家 / 2 平台管理员）；会员不存在返回 null
      */
     Integer getMemberRole(Long memberId);
+
+    /**
+     * 封禁 / 解禁用户（后台 RBAC 端点调用）。
+     *
+     * @param adminId 操作者 member.id（平台管理员 role=2）
+     * @param userId  目标用户 member.id
+     * @param status  0 禁用 / 1 正常
+     * @throws com.retrade.common.core.exception.BizException 用户不存在 → A0004；
+     *         状态非法 → A1008；操作自己 → A0006
+     */
+    void updateUserStatus(Long adminId, Long userId, int status);
 }

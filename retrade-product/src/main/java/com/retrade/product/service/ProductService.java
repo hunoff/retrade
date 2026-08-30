@@ -1,6 +1,7 @@
 package com.retrade.product.service;
 
 import com.retrade.common.api.ProductApi;
+import com.retrade.common.api.dto.AuditResultVO;
 import com.retrade.common.core.domain.PageVO;
 import com.retrade.product.domain.Product;
 import com.retrade.product.dto.ProductCreateRequest;
@@ -9,7 +10,6 @@ import com.retrade.product.dto.ProductListVO;
 import com.retrade.product.dto.ProductQuery;
 import com.retrade.product.dto.ProductUpdateRequest;
 import com.retrade.product.dto.PublishResultVO;
-import com.retrade.product.dto.AdminAuditResultVO;
 import com.retrade.product.state.ProductEvent;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -84,5 +84,5 @@ public interface ProductService extends ProductApi {
      * @param adminId 操作者（M1 暂为 C2C 登录态 memberId，M4 改接 RuoYi sys_user 管理员）
      * @return 审核后视图（含新状态）
      */
-    AdminAuditResultVO audit(Long adminId, Long productId, String action, String reason);
+    AuditResultVO audit(Long adminId, Long productId, String action, String reason);
 }
