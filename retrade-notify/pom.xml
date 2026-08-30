@@ -29,5 +29,10 @@
             <groupId>com.retrade</groupId>
             <artifactId>retrade-common</artifactId>
         </dependency>
+        <!-- WebSocket：复用 retrade-message 的 /ws/im 通道与 /topic broker 做通知实时推送（M4 步骤4） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
     </dependencies>
 </project>

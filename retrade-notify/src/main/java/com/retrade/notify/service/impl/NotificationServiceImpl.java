@@ -6,6 +6,7 @@ import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
 import com.retrade.notify.domain.Notification;
 import com.retrade.notify.mapper.NotificationMapper;
+import com.retrade.notify.service.NotificationRealtimeService;
 import com.retrade.notify.util.EmailSandbox;
 import org.springframework.stereotype.Service;
 
@@ -16,7 +17,8 @@ import java.util.stream.Collectors;
 /**
  * 通知业务实现（M4 步骤3），实现跨模块契约 {@link NotifyApi}。
  *
- * <p>{@code notify}：先落库站内信，再走邮件沙箱（仅日志，失败不影响站内信）；
+ * <p>{@code notify}：先落库站内信，再走邮件沙箱（仅日志，失败不影响站内信），最后经
+ * {@link NotificationRealtimeService} 实时推送（离线静默，由 REST 拉取兜底）；
  * {@code listNotifications}：按会员分页，{@code unreadOnly} 时仅取未读；
  * {@code markRead}：通过 mapper 的 WHERE(member_id) 做归属校验，0 行则按不存在/无权限抛错。</p>
  */
@@ -25,10 +27,13 @@ public class NotificationServiceImpl implements NotifyApi {
 
     private final NotificationMapper mapper;
     private final EmailSandbox emailSandbox;
+    private final NotificationRealtimeService realtimeService;
 
-    public NotificationServiceImpl(NotificationMapper mapper, EmailSandbox emailSandbox) {
+    public NotificationServiceImpl(NotificationMapper mapper, EmailSandbox emailSandbox,
+                                  NotificationRealtimeService realtimeService) {
         this.mapper = mapper;
         this.emailSandbox = emailSandbox;
+        this.realtimeService = realtimeService;
     }
 
     @Override
@@ -48,6 +53,8 @@ public class NotificationServiceImpl implements NotifyApi {
         mapper.insert(n);
         // 邮件沙箱：仅写日志不真发；降级保证站内信不受影响
         emailSandbox.send(memberId, title, content);
+        // 实时推送：在线会员经 /ws/im 的 /topic/notifications/{id} 即时收到；离线由 REST 补拉
+        realtimeService.push(memberId, toVO(n));
     }
 
     @Override
