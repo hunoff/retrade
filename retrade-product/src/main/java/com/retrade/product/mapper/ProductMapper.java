@@ -1,5 +1,6 @@
 package com.retrade.product.mapper;
 
+import com.retrade.common.api.dto.SearchParam;
 import com.retrade.product.domain.Product;
 import com.retrade.product.domain.ProductWithSeller;
 import com.retrade.product.dto.ProductQuery;
@@ -120,6 +121,45 @@ public interface ProductMapper {
             + "AND (p.title LIKE CONCAT('%', #{q.keyword}, '%') OR p.description LIKE CONCAT('%', #{q.keyword}, '%'))</if>"
             + "</script>")
     long countByCondition(@Param("q") ProductQuery q);
+
+    /**
+     * 搜索查询（M3 步骤3）：只查在售（status=2），筛选/排序同列表，信用排序用冗余列
+     * {@code seller_credit_snapshot} 避免 JOIN 用户表（设计 §3.3）。
+     */
+    @Select("<script>SELECT p.* FROM product p "
+            + "WHERE p.deleted = 0 AND p.status = 2 "
+            + "<if test='param.categoryId != null'>AND p.category_id = #{param.categoryId}</if>"
+            + "<if test='param.sellerId != null'>AND p.seller_id = #{param.sellerId}</if>"
+            + "<if test='param.conditionLevel != null'>AND p.condition_level = #{param.conditionLevel}</if>"
+            + "<if test='param.minPrice != null'>AND p.price &gt;= #{param.minPrice}</if>"
+            + "<if test='param.maxPrice != null'>AND p.price &lt;= #{param.maxPrice}</if>"
+            + "<if test='param.keyword != null and param.keyword.trim() != \"\"'>"
+            + "AND (p.title LIKE CONCAT('%', #{param.keyword}, '%') "
+            + "OR p.description LIKE CONCAT('%', #{param.keyword}, '%'))</if>"
+            + "<choose>"
+            + "<when test='param.sort == \"price_asc\"'>ORDER BY p.price ASC, p.id DESC</when>"
+            + "<when test='param.sort == \"price_desc\"'>ORDER BY p.price DESC, p.id DESC</when>"
+            + "<when test='param.sort == \"credit\"'>ORDER BY p.seller_credit_snapshot DESC, p.view_count DESC, p.id DESC</when>"
+            + "<otherwise>ORDER BY p.created_at DESC, p.id DESC</otherwise>"
+            + "</choose>"
+            + "LIMIT #{size} OFFSET #{offset}</script>")
+    List<Product> selectBySearchParam(@Param("param") SearchParam param,
+                                      @Param("offset") long offset,
+                                      @Param("size") int size);
+
+    /** 搜索计数（与 {@link #selectBySearchParam} 同过滤条件） */
+    @Select("<script>SELECT COUNT(1) FROM product p "
+            + "WHERE p.deleted = 0 AND p.status = 2 "
+            + "<if test='param.categoryId != null'>AND p.category_id = #{param.categoryId}</if>"
+            + "<if test='param.sellerId != null'>AND p.seller_id = #{param.sellerId}</if>"
+            + "<if test='param.conditionLevel != null'>AND p.condition_level = #{param.conditionLevel}</if>"
+            + "<if test='param.minPrice != null'>AND p.price &gt;= #{param.minPrice}</if>"
+            + "<if test='param.maxPrice != null'>AND p.price &lt;= #{param.maxPrice}</if>"
+            + "<if test='param.keyword != null and param.keyword.trim() != \"\"'>"
+            + "AND (p.title LIKE CONCAT('%', #{param.keyword}, '%') "
+            + "OR p.description LIKE CONCAT('%', #{param.keyword}, '%'))</if>"
+            + "</script>")
+    long countBySearchParam(@Param("param") SearchParam param);
 
     /** 同类推荐：同卖家或同类目的在售商品，排除自己 */
     @Select("SELECT p.*, m.nickname AS seller_nickname, m.avatar AS seller_avatar, "

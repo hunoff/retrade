@@ -1,6 +1,10 @@
 package com.retrade.common.api;
 
 import com.retrade.common.api.dto.AddressSnapshot;
+import com.retrade.common.api.dto.SellerBrief;
+
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 用户域对外能力（跨模块调用契约，置于 retrade-common）。
@@ -19,4 +23,12 @@ public interface UserApi {
      * @throws com.retrade.common.core.exception.BizException 地址不存在或非本人 → A3007
      */
     AddressSnapshot getAddress(Long addressId, Long userId);
+
+    /**
+     * 批量取卖家公开概要（搜索 / 订单列表补全卖家昵称头像信用分用）。
+     *
+     * @param sellerIds 卖家 member.id 集合
+     * @return member.id → 卖家公开概要（不存在的 id 不出现在 map 中）
+     */
+    Map<Long, SellerBrief> getSellerBriefs(Set<Long> sellerIds);
 }

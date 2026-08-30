@@ -1,6 +1,7 @@
 package com.retrade.user.service.impl;
 
 import com.retrade.common.api.dto.AddressSnapshot;
+import com.retrade.common.api.dto.SellerBrief;
 import com.retrade.common.core.domain.PageVO;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
@@ -13,6 +14,7 @@ import com.retrade.user.dto.CreditVO;
 import com.retrade.user.dto.UpdateProfileRequest;
 import com.retrade.user.dto.UserAddressVO;
 import com.retrade.user.dto.UserVO;
+import com.retrade.user.mapper.MemberMapper;
 import com.retrade.user.service.MemberService;
 import com.retrade.user.service.UserAddressService;
 import com.retrade.user.service.UserService;
@@ -23,7 +25,10 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 用户资料与地址业务实现（步骤 4，头像上传在步骤 6 接入 MinIO）。
@@ -41,13 +46,16 @@ public class UserServiceImpl implements UserService {
     private final MemberService memberService;
     private final UserAddressService userAddressService;
     private final FileStorageService fileStorageService;
+    private final MemberMapper memberMapper;
 
     public UserServiceImpl(MemberService memberService,
                            UserAddressService userAddressService,
-                           FileStorageService fileStorageService) {
+                           FileStorageService fileStorageService,
+                           MemberMapper memberMapper) {
         this.memberService = memberService;
         this.userAddressService = userAddressService;
         this.fileStorageService = fileStorageService;
+        this.memberMapper = memberMapper;
     }
 
     @Override
@@ -224,6 +232,25 @@ public class UserServiceImpl implements UserService {
         }
         return new AddressSnapshot(address.getReceiver(), address.getPhone(), address.getProvince(),
                 address.getCity(), address.getDistrict(), address.getDetail());
+    }
+
+    // ===== 跨模块契约（搜索/订单补全卖家公开概要） =====
+
+    @Override
+    public Map<Long, SellerBrief> getSellerBriefs(Set<Long> sellerIds) {
+        if (sellerIds == null || sellerIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Member> members = memberMapper.selectByIds(sellerIds);
+        if (members.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        // 不存在的 id 自然不出现在 map 中，调用方按 id 取用即可
+        return members.stream()
+                .collect(Collectors.toMap(
+                        Member::getId,
+                        m -> new SellerBrief(m.getId(), m.getNickname(), m.getAvatar(), m.getCreditScore()),
+                        (a, b) -> b));
     }
 
     private AdminUserVO toAdminVO(Member member) {

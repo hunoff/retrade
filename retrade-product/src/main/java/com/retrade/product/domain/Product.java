@@ -43,6 +43,8 @@ public class Product implements Serializable {
     private Integer favCount;
     /** 封面图 URL（取 images[0]） */
     private String coverImage;
+    /** 卖家信用分冗余快照（M3 搜索信用排序用，避免 JOIN 用户表；发布时取 member.credit_score，M4 信用变动回写） */
+    private Integer sellerCreditSnapshot;
     /** 逻辑删除标记 0 未删 1 已删 */
     private Integer deleted;
     private LocalDateTime createdAt;
@@ -150,6 +152,14 @@ public class Product implements Serializable {
 
     public void setCoverImage(String coverImage) {
         this.coverImage = coverImage;
+    }
+
+    public Integer getSellerCreditSnapshot() {
+        return sellerCreditSnapshot;
+    }
+
+    public void setSellerCreditSnapshot(Integer sellerCreditSnapshot) {
+        this.sellerCreditSnapshot = sellerCreditSnapshot;
     }
 
     public Integer getDeleted() {

@@ -1,6 +1,7 @@
 package com.retrade.product.service.impl;
 
 import com.retrade.common.api.ProductApi;
+import com.retrade.common.api.dto.SearchParam;
 import com.retrade.common.core.domain.PageVO;
 import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
@@ -21,9 +22,11 @@ import com.retrade.product.dto.ProductQuery;
 import com.retrade.product.dto.ProductUpdateRequest;
 import com.retrade.product.dto.PublishResultVO;
 import com.retrade.product.dto.SellerBriefVO;
+import com.retrade.product.mapper.CategoryMapper;
 import com.retrade.product.mapper.ProductAuditLogMapper;
 import com.retrade.product.mapper.ProductMapper;
 import com.retrade.product.service.CategoryService;
+import com.retrade.product.service.ProductFavoriteService;
 import com.retrade.product.service.ProductImageService;
 import com.retrade.product.service.ProductService;
 import com.retrade.product.state.ProductEvent;
@@ -37,7 +40,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 商品业务实现。
@@ -59,6 +64,8 @@ public class ProductServiceImpl implements ProductService {
     private final ProductAuditLogMapper auditLogMapper;
     private final ProductImageService productImageService;
     private final CategoryService categoryService;
+    private final CategoryMapper categoryMapper;
+    private final ProductFavoriteService productFavoriteService;
     private final FileStorageService fileStorageService;
     private final ProductProperties properties;
     private final StockLockManager stockLockManager;
@@ -67,6 +74,8 @@ public class ProductServiceImpl implements ProductService {
                               ProductAuditLogMapper auditLogMapper,
                               ProductImageService productImageService,
                               CategoryService categoryService,
+                              CategoryMapper categoryMapper,
+                              ProductFavoriteService productFavoriteService,
                               FileStorageService fileStorageService,
                               ProductProperties properties,
                               StockLockManager stockLockManager) {
@@ -74,6 +83,8 @@ public class ProductServiceImpl implements ProductService {
         this.auditLogMapper = auditLogMapper;
         this.productImageService = productImageService;
         this.categoryService = categoryService;
+        this.categoryMapper = categoryMapper;
+        this.productFavoriteService = productFavoriteService;
         this.fileStorageService = fileStorageService;
         this.properties = properties;
         this.stockLockManager = stockLockManager;
@@ -371,6 +382,55 @@ public class ProductServiceImpl implements ProductService {
         int stock = product == null || product.getStock() == null ? 0 : product.getStock();
         stockLockManager.setStock(productId, stock);
         return rows;
+    }
+
+    // ===== 跨模块契约：搜索 / 收藏 / 类目（M3 步骤3） =====
+
+    @Override
+    public PageVO<ProductApi.ProductSearchItem> searchProducts(SearchParam param) {
+        if (param == null) {
+            param = new SearchParam();
+        }
+        // 价格区间反向校验（设计 §3.2：价格区间反向 → A0001）
+        if (param.getMinPrice() != null && param.getMaxPrice() != null
+                && param.getMinPrice().compareTo(param.getMaxPrice()) > 0) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "价格下限不能高于上限");
+        }
+        int size = param.getSafeSize();
+        long offset = param.getOffset();
+        List<Product> rows = productMapper.selectBySearchParam(param, offset, size);
+        long total = productMapper.countBySearchParam(param);
+        List<ProductApi.ProductSearchItem> items = rows.stream()
+                .map(this::toSearchItem)
+                .collect(java.util.stream.Collectors.toList());
+        return new PageVO<>(items, total, param.getPage() < 1 ? 1 : param.getPage(), size);
+    }
+
+    @Override
+    public Set<Long> getFavoriteProductIds(Long userId) {
+        if (userId == null) {
+            return java.util.Collections.emptySet();
+        }
+        return new java.util.LinkedHashSet<>(productFavoriteService.listProductIds(userId));
+    }
+
+    @Override
+    public Map<Long, String> getCategoryBriefs(Set<Long> categoryIds) {
+        Map<Long, String> result = new java.util.LinkedHashMap<>();
+        if (categoryIds == null || categoryIds.isEmpty()) {
+            return result;
+        }
+        categoryMapper.selectByIds(categoryIds).forEach(c -> result.put(c.getId(), c.getName()));
+        return result;
+    }
+
+    private ProductApi.ProductSearchItem toSearchItem(Product p) {
+        int credit = p.getSellerCreditSnapshot() == null ? 0 : p.getSellerCreditSnapshot();
+        int views = p.getViewCount() == null ? 0 : p.getViewCount();
+        int favs = p.getFavCount() == null ? 0 : p.getFavCount();
+        return new ProductApi.ProductSearchItem(p.getId(), p.getSellerId(), p.getCategoryId(),
+                p.getTitle(), p.getDescription(), p.getPrice(), p.getOriginalPrice(),
+                p.getCoverImage(), p.getConditionLevel(), credit, views, favs, p.getCreatedAt());
     }
 
     // ===== 私有辅助 =====

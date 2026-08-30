@@ -25,4 +25,13 @@ public interface CategoryMapper {
 
     @Select("SELECT * FROM category WHERE id = #{id} AND deleted = 0")
     Category selectById(@Param("id") Long id);
+
+    /** 批量按 id 取类目（搜索结果补类目名用，空集合返回空列表） */
+    @Select("<script>SELECT * FROM category WHERE deleted = 0 "
+            + "<if test='ids != null and ids.size() > 0'>"
+            + "AND id IN (<foreach collection='ids' item='id' open='' separator=',' close=''>#{id}</foreach>)"
+            + "</if>"
+            + "<if test='ids == null or ids.size() == 0'>AND 1 = 0</if>"
+            + " ORDER BY level ASC, sort ASC, id ASC</script>")
+    List<Category> selectByIds(@Param("ids") java.util.Set<Long> ids);
 }
