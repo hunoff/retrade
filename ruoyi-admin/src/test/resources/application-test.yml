@@ -1,0 +1,41 @@
+# =============================================================================
+# 闲转(M5 步骤2) 集成测试专用 profile —— 激活方式：@ActiveProfiles("test")
+# 设计目标：在「无 Docker / 无 CI」的本地环境也能跑主链路集成测试。
+#   - 数据源指向本地 MySQL 的独立库 retrade_test（Flyway 启动时自动建表）
+#   - Redis 用独立库 15（与开发库 0 隔离；测试 teardown 会 flushDb 该库，不误伤开发缓存）
+#   - MinIO 用 application-dev.yml 的 localhost:9000；FileStorageService 在测试中被 mock，不实际连对象存储
+#   - 关闭 devtools 热重启，避免测试上下文类加载器冲突
+# 说明：druid / dev 两个 profile 仍由 application.yml 的 spring.profiles.active 加载，
+#       本文件只覆盖其中需要变化的数据源 / Redis / devtools / 日志级别。
+# =============================================================================
+
+spring:
+  # 数据源覆盖：指向本地 retrade_test 库（需先建库并导入 RuoYi 基础表，见运行指南）
+  datasource:
+    druid:
+      master:
+        url: jdbc:mysql://localhost:3306/retrade_test?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true
+        username: root
+        password: 123456
+  # Redis 覆盖：独立库 15，避免污染开发库；测试基类 @AfterEach 会 flushDb 该库
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 15
+  # 关闭 devtools 热重启（测试里不需要，且易与 Spring Test 类加载器冲突）
+  devtools:
+    restart:
+      enabled: false
+
+# Flyway 由 application-druid.yml 提供（enabled=true, locations=classpath:db/migration,
+# baseline-on-migrate=true, baseline-version=1），对 retrade_test 自动执行 V1.00–V1.06。
+# 仅当 retrade_test 为空库时由 Flyway 建 retrade 业务表；RuoYi 基础表需手动导入（见指南）。
+
+# 日志降级：集成测试只关心失败，不刷大量 SQL/debug
+logging:
+  level:
+    com.ruoyi: warn
+    com.retrade: warn
+    org.springframework: warn
+    org.flywaydb: info
