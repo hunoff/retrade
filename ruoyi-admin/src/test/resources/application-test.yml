@@ -1,12 +1,12 @@
 # =============================================================================
-# 闲转(M5 步骤2) 集成测试专用 profile —— 激活方式：@ActiveProfiles("test")
+# 闲转(M5 步骤2) 集成测试专用 profile —— 激活方式：@ActiveProfiles({"druid", "test"})
 # 设计目标：在「无 Docker / 无 CI」的本地环境也能跑主链路集成测试。
 #   - 数据源指向本地 MySQL 的独立库 retrade_test（Flyway 启动时自动建表）
 #   - Redis 用独立库 15（与开发库 0 隔离；测试 teardown 会 flushDb 该库，不误伤开发缓存）
-#   - MinIO 用 application-dev.yml 的 localhost:9000；FileStorageService 在测试中被 mock，不实际连对象存储
+#   - MinIO 用 localhost:9000；FileStorageService 在测试中被 mock，不实际连对象存储
 #   - 关闭 devtools 热重启，避免测试上下文类加载器冲突
-# 说明：druid / dev 两个 profile 仍由 application.yml 的 spring.profiles.active 加载，
-#       本文件只覆盖其中需要变化的数据源 / Redis / devtools / 日志级别。
+# 说明：@ActiveProfiles 会覆盖 application.yml 的 spring.profiles.active，
+#       因此测试时只加载 druid/test 两个 profile；本文件必须自包含。
 # =============================================================================
 
 spring:
@@ -27,10 +27,25 @@ spring:
   devtools:
     restart:
       enabled: false
+  # Flyway：测试库 retrade_test 只含 RuoYi/Quartz 基础表，无 retrade 业务表；
+  # 显式开启 Flyway 并 baseline-on-migrate=true + baseline-version=0，
+  # 让 Flyway 在「全新测试库」自动建基线后把 V1.00–V1.06 全部执行以创建业务表。
+  # ⚠️ 若之前跑过测试且 flyway_schema_history 已被写成 baseline=1，则 V1.00 会被永久跳过
+  #    （member 等表缺失）。此时必须 DROP DATABASE retrade_test 后重建并重新导入 RuoYi SQL，
+  #    再跑测试，见运行指南。
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: false
 
-# Flyway 由 application-druid.yml 提供（enabled=true, locations=classpath:db/migration,
-# baseline-on-migrate=true, baseline-version=1），对 retrade_test 自动执行 V1.00–V1.06。
-# 仅当 retrade_test 为空库时由 Flyway 建 retrade 业务表；RuoYi 基础表需手动导入（见指南）。
+# MinIO：使 MinioClient Bean 能创建；FileStorageService 被 @MockitoBean 替换，不真正访问。
+minio:
+  endpoint: http://localhost:9000
+  access-key: retrade
+  secret-key: retrade123
+  bucket: retrade
 
 # 日志降级：集成测试只关心失败，不刷大量 SQL/debug
 logging:
