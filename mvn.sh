@@ -8,7 +8,13 @@ set -e
 
 # 全部 Windows 风格路径
 JAVA_HOME="${JAVA_HOME:-C:/Program Files/Java/jdk-21}"
-MVN_HOME="C:/apache-maven-3.9.16"
+MVN_HOME="${MVN_HOME:-C:/apache-maven-3.9.16}"
+
+if [ ! -d "$MVN_HOME" ]; then
+  echo "ERROR: 找不到 Maven 目录 $MVN_HOME" >&2
+  echo "请把 Maven 3.9.16 解压到 C:\\apache-maven-3.9.16，或设置环境变量 MVN_HOME 指向正确目录。" >&2
+  exit 1
+fi
 
 BOOT_JAR="$(ls "$MVN_HOME"/boot/plexus-classworlds-*.jar 2>/dev/null | head -1)"
 if [ -z "$BOOT_JAR" ]; then
