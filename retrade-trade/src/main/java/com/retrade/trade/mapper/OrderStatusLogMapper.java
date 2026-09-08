@@ -12,7 +12,7 @@ import org.apache.ibatis.annotations.Options;
 public interface OrderStatusLogMapper {
 
     @Insert("INSERT INTO order_status_log (order_id, from_status, to_status, operator, remark, deleted, created_at, updated_at) "
-            + "VALUES (#{orderId}, #{fromStatus}, #{toStatus}, #{operator}, #{remark}, #{deleted}, #{createdAt}, #{updatedAt})")
+            + "VALUES (#{orderId}, #{fromStatus}, #{toStatus}, #{operator}, #{remark}, COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(OrderStatusLog log);
 }

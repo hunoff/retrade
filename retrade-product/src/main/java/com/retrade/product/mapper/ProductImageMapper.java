@@ -29,7 +29,7 @@ public interface ProductImageMapper {
     int selectMaxSort(@Param("productId") Long productId);
 
     @Insert("INSERT INTO product_image (product_id, url, sort, deleted, created_at, updated_at) "
-            + "VALUES (#{productId}, #{url}, #{sort}, #{deleted}, #{createdAt}, #{updatedAt})")
+            + "VALUES (#{productId}, #{url}, COALESCE(#{sort}, 0), COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(ProductImage image);
 

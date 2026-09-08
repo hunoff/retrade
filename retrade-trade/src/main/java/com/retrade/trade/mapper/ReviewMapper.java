@@ -18,7 +18,7 @@ import java.util.List;
 public interface ReviewMapper {
 
     @Insert("INSERT INTO review (order_id, product_id, reviewer_id, reviewee_id, rating, content, tags, images, deleted, created_at, updated_at) "
-            + "VALUES (#{orderId}, #{productId}, #{reviewerId}, #{revieweeId}, #{rating}, #{content}, #{tags}, #{images}, #{deleted}, #{createdAt}, #{updatedAt})")
+            + "VALUES (#{orderId}, #{productId}, #{reviewerId}, #{revieweeId}, #{rating}, #{content}, #{tags}, #{images}, COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(Review review);
 

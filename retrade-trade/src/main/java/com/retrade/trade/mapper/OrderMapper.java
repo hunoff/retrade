@@ -19,10 +19,8 @@ import java.util.List;
 @Mapper
 public interface OrderMapper {
 
-    @Insert("INSERT INTO orders (order_no, buyer_id, seller_id, product_id, quantity, amount, status, "
-            + "address_snapshot, paid_at, expire_at, finished_at, deleted, created_at, updated_at) "
-            + "VALUES (#{orderNo}, #{buyerId}, #{sellerId}, #{productId}, #{quantity}, #{amount}, #{status}, "
-            + "#{addressSnapshot}, #{paidAt}, #{expireAt}, #{finishedAt}, #{deleted}, #{createdAt}, #{updatedAt})")
+    @Insert("INSERT INTO orders (order_no, buyer_id, seller_id, product_id, quantity, amount, status, address_snapshot, paid_at, expire_at, finished_at, deleted, created_at, updated_at) "
+            + "VALUES (#{orderNo}, #{buyerId}, #{sellerId}, #{productId}, COALESCE(#{quantity}, 1), #{amount}, COALESCE(#{status}, 0), #{addressSnapshot}, #{paidAt}, #{expireAt}, #{finishedAt}, COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(Order order);
 

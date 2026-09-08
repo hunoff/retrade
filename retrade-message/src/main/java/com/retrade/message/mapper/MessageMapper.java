@@ -20,10 +20,8 @@ import java.util.Map;
 @Mapper
 public interface MessageMapper {
 
-    @Insert("INSERT INTO message(conversation_id, sender_id, receiver_id, content, type, ref_product_id, "
-            + "is_read, deleted, created_at, updated_at) "
-            + "VALUES(#{conversationId}, #{senderId}, #{receiverId}, #{content}, #{type}, #{refProductId}, "
-            + "#{isRead}, 0, NOW(3), NOW(3))")
+    @Insert("INSERT INTO message (conversation_id, sender_id, receiver_id, content, type, ref_product_id, is_read, deleted, created_at, updated_at) "
+            + "VALUES (#{conversationId}, #{senderId}, #{receiverId}, #{content}, COALESCE(#{type}, 0), #{refProductId}, COALESCE(#{isRead}, 0), 0, NOW(3), NOW(3))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(Message message);
 

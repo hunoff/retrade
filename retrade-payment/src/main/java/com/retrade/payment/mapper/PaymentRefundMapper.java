@@ -17,7 +17,7 @@ import java.util.List;
 public interface PaymentRefundMapper {
 
     @Insert("INSERT INTO payment_refund (refund_no, payment_id, order_id, amount, status, deleted, created_at, updated_at) "
-            + "VALUES (#{refundNo}, #{paymentId}, #{orderId}, #{amount}, #{status}, #{deleted}, #{createdAt}, #{updatedAt})")
+            + "VALUES (#{refundNo}, #{paymentId}, #{orderId}, #{amount}, COALESCE(#{status}, 0), COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(PaymentRefund refund);
 

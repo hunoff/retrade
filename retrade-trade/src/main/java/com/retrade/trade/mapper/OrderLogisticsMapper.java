@@ -15,7 +15,7 @@ import org.apache.ibatis.annotations.Update;
 public interface OrderLogisticsMapper {
 
     @Insert("INSERT INTO order_logistics (order_id, company, tracking_no, status, deleted, created_at, updated_at) "
-            + "VALUES (#{orderId}, #{company}, #{trackingNo}, #{status}, #{deleted}, #{createdAt}, #{updatedAt})")
+            + "VALUES (#{orderId}, #{company}, #{trackingNo}, COALESCE(#{status}, 0), COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(OrderLogistics logistics);
 

@@ -44,7 +44,7 @@ public interface CategoryMapper {
 
     /** 新建类目（逻辑删除默认 0，时间戳用 DATETIME(3) 对齐 schema） */
     @Insert("INSERT INTO category (parent_id, name, level, sort, deleted, created_at, updated_at) "
-            + "VALUES (#{parentId}, #{name}, #{level}, #{sort}, 0, NOW(3), NOW(3))")
+            + "VALUES (COALESCE(#{parentId}, 0), #{name}, #{level}, COALESCE(#{sort}, 0), 0, NOW(3), NOW(3))")
     @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "id")
     int insert(Category category);
 

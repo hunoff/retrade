@@ -20,7 +20,7 @@ import java.util.List;
 public interface CartItemMapper {
 
     @Insert("INSERT INTO cart_item (user_id, product_id, quantity, deleted, created_at, updated_at) "
-            + "VALUES (#{userId}, #{productId}, #{quantity}, #{deleted}, #{createdAt}, #{updatedAt})")
+            + "VALUES (#{userId}, #{productId}, COALESCE(#{quantity}, 1), COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(CartItem item);
 

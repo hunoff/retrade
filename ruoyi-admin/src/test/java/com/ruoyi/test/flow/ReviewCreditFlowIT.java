@@ -29,7 +29,8 @@ class ReviewCreditFlowIT extends IntegrationTestSupport {
         int after = memberMapper.selectById(seller).getCreditScore();
         assertEquals(before + 5, after); // BR5: ≥4 星 +5
 
-        List<UserCreditLog> logs = userCreditLogMapper.selectByUserId(seller, 1, 10);
+        // selectByUserId(userId, offset, size)：offset 为 0 基，第 1 页传 0
+        List<UserCreditLog> logs = userCreditLogMapper.selectByUserId(seller, 0, 10);
         assertTrue(logs.stream().anyMatch(l -> l.getChange() == 5));
     }
 }

@@ -30,7 +30,10 @@ import com.retrade.user.mapper.MemberMapper;
 import com.retrade.user.mapper.UserAddressMapper;
 import com.retrade.user.mapper.UserCreditLogMapper;
 import com.retrade.user.service.MemberService;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -45,6 +48,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 主链路集成测试基类（M5 步骤2）。
@@ -65,8 +69,33 @@ import java.util.concurrent.Callable;
  */
 @SpringBootTest
 @ActiveProfiles({"druid", "test"})
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Transactional
 public abstract class IntegrationTestSupport {
+
+    /**
+     * 本应用主类 {@code exclude = DataSourceAutoConfiguration.class}（RuoYi 多数据源惯例），
+     * 导致 Spring Boot 的 FlywayAutoConfiguration 在本上下文不会自动触发，
+     * 测试库 retrade_test 始终缺业务表。故在此用 Flyway API 显式迁移测试库。
+     * 幂等：用静态标记保证 6 个测试类共享的 JVM 内只跑一次（即使重复跑也安全）。
+     */
+    private static final AtomicBoolean SCHEMA_MIGRATED = new AtomicBoolean(false);
+
+    @BeforeAll
+    void migrateTestSchema() {
+        if (SCHEMA_MIGRATED.compareAndSet(false, true)) {
+            Flyway flyway = Flyway.configure()
+                    .dataSource("jdbc:mysql://localhost:3306/retrade_test?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true",
+                            "root", "123456")
+                    .locations("classpath:db/migration")
+                    .baselineOnMigrate(true)
+                    .baselineVersion("0")
+                    .validateOnMigrate(false)
+                    .table("flyway_schema_history")
+                    .load();
+            flyway.migrate();
+        }
+    }
 
     @Autowired protected OrderService orderService;
     @Autowired protected OrderApi orderApi;
@@ -105,6 +134,7 @@ public abstract class IntegrationTestSupport {
         m.setRole(role);
         m.setStatus(1);
         m.setCreditScore(100);
+        m.setDeleted(0);
         return memberService.create(m);
     }
 

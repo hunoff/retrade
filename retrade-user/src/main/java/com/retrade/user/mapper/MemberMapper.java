@@ -49,7 +49,7 @@ public interface MemberMapper {
     int countByEmail(@Param("email") String email);
 
     @Insert("INSERT INTO member (username, phone, email, password, nickname, avatar, credit_score, role, status, deleted, created_at, updated_at) "
-            + "VALUES (#{username}, #{phone}, #{email}, #{password}, #{nickname}, #{avatar}, #{creditScore}, #{role}, #{status}, #{deleted}, #{createdAt}, #{updatedAt})")
+            + "VALUES (#{username}, #{phone}, #{email}, #{password}, #{nickname}, #{avatar}, COALESCE(#{creditScore}, 100), COALESCE(#{role}, 0), COALESCE(#{status}, 1), COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(Member member);
 

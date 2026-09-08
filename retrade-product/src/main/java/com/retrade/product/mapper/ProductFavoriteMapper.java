@@ -27,7 +27,7 @@ public interface ProductFavoriteMapper {
 
     /** 新收藏返回 1；已收藏返回 0（幂等，无异常） */
     @Insert("INSERT IGNORE INTO product_favorite (user_id, product_id, deleted, created_at, updated_at) "
-            + "VALUES (#{userId}, #{productId}, #{deleted}, #{createdAt}, #{updatedAt})")
+            + "VALUES (#{userId}, #{productId}, COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insertIgnore(ProductFavorite favorite);
 

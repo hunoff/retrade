@@ -18,7 +18,7 @@ import java.util.List;
 public interface UserCreditLogMapper {
 
     @Insert("INSERT INTO user_credit_log (user_id, `change`, balance, reason, ref_type, ref_id, deleted, created_at, updated_at) "
-            + "VALUES (#{userId}, #{change}, #{balance}, #{reason}, #{refType}, #{refId}, #{deleted}, #{createdAt}, #{updatedAt})")
+            + "VALUES (#{userId}, #{change}, #{balance}, #{reason}, #{refType}, #{refId}, COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(UserCreditLog log);
 

@@ -23,7 +23,7 @@ public interface UserAddressMapper {
     UserAddress selectById(@Param("id") Long id);
 
     @Insert("INSERT INTO user_address (user_id, receiver, phone, province, city, district, detail, is_default, deleted, created_at, updated_at) "
-            + "VALUES (#{userId}, #{receiver}, #{phone}, #{province}, #{city}, #{district}, #{detail}, #{isDefault}, #{deleted}, #{createdAt}, #{updatedAt})")
+            + "VALUES (#{userId}, #{receiver}, #{phone}, #{province}, #{city}, #{district}, #{detail}, COALESCE(#{isDefault}, 0), COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(UserAddress address);
 

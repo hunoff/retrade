@@ -56,11 +56,8 @@ public interface ProductMapper {
     @Select("SELECT COUNT(1) FROM product WHERE seller_id = #{sellerId} AND deleted = 0")
     int countBySellerId(@Param("sellerId") Long sellerId);
 
-    @Insert("INSERT INTO product (seller_id, category_id, title, description, condition_level, price, "
-            + "original_price, stock, status, view_count, fav_count, cover_image, deleted, created_at, updated_at) "
-            + "VALUES (#{sellerId}, #{categoryId}, #{title}, #{description}, #{conditionLevel}, #{price}, "
-            + "#{originalPrice}, #{stock}, #{status}, #{viewCount}, #{favCount}, #{coverImage}, "
-            + "#{deleted}, #{createdAt}, #{updatedAt})")
+    @Insert("INSERT INTO product (seller_id, category_id, title, description, condition_level, price, original_price, stock, status, view_count, fav_count, cover_image, deleted, created_at, updated_at) "
+            + "VALUES (#{sellerId}, #{categoryId}, #{title}, #{description}, #{conditionLevel}, #{price}, #{originalPrice}, COALESCE(#{stock}, 1), COALESCE(#{status}, 0), COALESCE(#{viewCount}, 0), COALESCE(#{favCount}, 0), #{coverImage}, COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(Product product);
 

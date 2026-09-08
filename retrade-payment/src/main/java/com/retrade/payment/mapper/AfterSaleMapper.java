@@ -16,10 +16,8 @@ import java.util.List;
 @Mapper
 public interface AfterSaleMapper {
 
-    @Insert("INSERT INTO after_sale (after_no, order_id, user_id, type, reason, status, refund_amount, "
-            + "deleted, created_at, updated_at) "
-            + "VALUES (#{afterNo}, #{orderId}, #{userId}, #{type}, #{reason}, #{status}, #{refundAmount}, "
-            + "#{deleted}, #{createdAt}, #{updatedAt})")
+    @Insert("INSERT INTO after_sale (after_no, order_id, user_id, type, reason, status, refund_amount, deleted, created_at, updated_at) "
+            + "VALUES (#{afterNo}, #{orderId}, #{userId}, #{type}, #{reason}, COALESCE(#{status}, 0), #{refundAmount}, COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(AfterSale afterSale);
 

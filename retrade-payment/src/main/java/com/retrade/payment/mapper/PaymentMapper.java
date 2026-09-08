@@ -18,10 +18,8 @@ import java.util.List;
 @Mapper
 public interface PaymentMapper {
 
-    @Insert("INSERT INTO payment (payment_no, order_id, order_no, user_id, channel, amount, status, "
-            + "paid_at, callback_body, deleted, created_at, updated_at) "
-            + "VALUES (#{paymentNo}, #{orderId}, #{orderNo}, #{userId}, #{channel}, #{amount}, #{status}, "
-            + "#{paidAt}, #{callbackBody}, #{deleted}, #{createdAt}, #{updatedAt})")
+    @Insert("INSERT INTO payment (payment_no, order_id, order_no, user_id, channel, amount, status, paid_at, callback_body, deleted, created_at, updated_at) "
+            + "VALUES (#{paymentNo}, #{orderId}, #{orderNo}, #{userId}, #{channel}, #{amount}, COALESCE(#{status}, 0), #{paidAt}, #{callbackBody}, COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(Payment payment);
 

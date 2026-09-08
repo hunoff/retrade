@@ -16,7 +16,7 @@ import java.util.List;
 public interface OrderItemMapper {
 
     @Insert("INSERT INTO order_item (order_id, product_id, title, price, quantity, cover_image, deleted, created_at, updated_at) "
-            + "VALUES (#{orderId}, #{productId}, #{title}, #{price}, #{quantity}, #{coverImage}, #{deleted}, #{createdAt}, #{updatedAt})")
+            + "VALUES (#{orderId}, #{productId}, #{title}, #{price}, COALESCE(#{quantity}, 1), #{coverImage}, COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(OrderItem item);
 

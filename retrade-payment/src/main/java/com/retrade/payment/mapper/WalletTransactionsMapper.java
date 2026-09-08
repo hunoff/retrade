@@ -13,10 +13,8 @@ import org.apache.ibatis.annotations.Options;
 @Mapper
 public interface WalletTransactionsMapper {
 
-    @Insert("INSERT INTO wallet_transactions (user_id, order_id, direction, amount, balance_after, "
-            + "ref_no, ref_type, remark, deleted, created_at, updated_at) "
-            + "VALUES (#{userId}, #{orderId}, #{direction}, #{amount}, #{balanceAfter}, #{refNo}, "
-            + "#{refType}, #{remark}, #{deleted}, #{createdAt}, #{updatedAt})")
+    @Insert("INSERT INTO wallet_transactions (user_id, order_id, direction, amount, balance_after, ref_no, ref_type, remark, deleted, created_at, updated_at) "
+            + "VALUES (#{userId}, #{orderId}, #{direction}, #{amount}, #{balanceAfter}, #{refNo}, #{refType}, #{remark}, COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(WalletTransactions tx);
 }

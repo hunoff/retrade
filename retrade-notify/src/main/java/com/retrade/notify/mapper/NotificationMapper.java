@@ -20,7 +20,7 @@ import java.util.List;
 public interface NotificationMapper {
 
     @Insert("INSERT INTO notification (member_id, type, title, content, ref_type, ref_id, is_read, deleted, created_at, updated_at) "
-            + "VALUES (#{memberId}, #{type}, #{title}, #{content}, #{refType}, #{refId}, #{isRead}, #{deleted}, #{createdAt}, #{updatedAt})")
+            + "VALUES (#{memberId}, COALESCE(#{type}, 1), #{title}, #{content}, #{refType}, #{refId}, COALESCE(#{isRead}, 0), COALESCE(#{deleted}, 0), COALESCE(#{createdAt}, CURRENT_TIMESTAMP(3)), COALESCE(#{updatedAt}, CURRENT_TIMESTAMP(3)))")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(Notification notification);
 
