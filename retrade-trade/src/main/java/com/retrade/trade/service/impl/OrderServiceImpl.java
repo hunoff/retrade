@@ -11,6 +11,7 @@ import com.retrade.common.core.exception.BizException;
 import com.retrade.common.event.AfterSaleCreatedEvent;
 import com.retrade.common.event.OrderCancelledEvent;
 import com.retrade.common.event.OrderConfirmedEvent;
+import com.retrade.common.event.OrderShippedEvent;
 import com.retrade.common.event.RetradeEventPublisher;
 import com.retrade.common.order.OrderEvent;
 import com.retrade.common.order.OrderStateMachine;
@@ -18,6 +19,7 @@ import com.retrade.common.order.OrderStatus;
 import com.retrade.common.stock.StockLockManager;
 import com.retrade.trade.domain.Order;
 import com.retrade.trade.domain.OrderItem;
+import com.retrade.trade.domain.OrderLogistics;
 import com.retrade.trade.domain.OrderStatusLog;
 import com.retrade.trade.dto.ApplyRefundRequest;
 import com.retrade.trade.dto.ApplyRefundResultVO;
@@ -25,7 +27,10 @@ import com.retrade.trade.dto.CancelOrderResultVO;
 import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
 import com.retrade.trade.dto.CreateOrderResultVO;
+import com.retrade.trade.dto.ShipRequest;
+import com.retrade.trade.dto.ShipResultVO;
 import com.retrade.trade.mapper.OrderItemMapper;
+import com.retrade.trade.mapper.OrderLogisticsMapper;
 import com.retrade.trade.mapper.OrderMapper;
 import com.retrade.trade.mapper.OrderStatusLogMapper;
 import com.retrade.trade.service.OrderService;
@@ -60,6 +65,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final OrderStatusLogMapper orderStatusLogMapper;
+    private final OrderLogisticsMapper orderLogisticsMapper;
     private final ProductApi productApi;
     private final UserApi userApi;
     private final PaymentApi paymentApi;
@@ -69,13 +75,15 @@ public class OrderServiceImpl implements OrderService {
     private final RetradeEventPublisher eventPublisher;
 
     public OrderServiceImpl(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
-                            OrderStatusLogMapper orderStatusLogMapper, ProductApi productApi,
+                            OrderStatusLogMapper orderStatusLogMapper,
+                            OrderLogisticsMapper orderLogisticsMapper, ProductApi productApi,
                             UserApi userApi, PaymentApi paymentApi, StockLockManager stockLockManager,
                             StringRedisTemplate redisTemplate, ObjectMapper objectMapper,
                             RetradeEventPublisher eventPublisher) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.orderStatusLogMapper = orderStatusLogMapper;
+        this.orderLogisticsMapper = orderLogisticsMapper;
         this.productApi = productApi;
         this.userApi = userApi;
         this.paymentApi = paymentApi;
@@ -265,6 +273,78 @@ public class OrderServiceImpl implements OrderService {
         eventPublisher.publish(new OrderConfirmedEvent(this, orderId,
                 order.getBuyerId(), order.getSellerId()));
         return new ConfirmReceiveResultVO(orderId, order.getOrderNo(), target, now);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ShipResultVO ship(Long memberId, Long orderId, ShipRequest req) {
+        if (orderId == null) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "orderId 必填");
+        }
+        if (req == null || isBlank(req.getCompany()) || isBlank(req.getTrackingNo())) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "物流公司与运单号必填");
+        }
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BizException(ErrorCode.ORDER_NOT_FOUND);
+        }
+        if (!Objects.equals(order.getSellerId(), memberId)) {
+            throw new BizException(ErrorCode.ORDER_NOT_OWNER, "仅卖家本人可发货");
+        }
+        int current = order.getStatus();
+        if (current < 0 || current >= OrderStatus.values().length) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, "未知订单状态: " + current);
+        }
+        // 状态机校验：仅 PAID(1) 可发货 → SHIPPED(2)
+        int target;
+        try {
+            target = OrderStateMachine.transition(
+                    OrderStatus.values()[current], OrderEvent.SHIP).ordinal();
+        } catch (IllegalStateException e) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, e.getMessage());
+        }
+        int rows = orderMapper.updateStatus(orderId, target);
+        if (rows <= 0) {
+            throw new BizException(ErrorCode.ORDER_STATE_ILLEGAL, "订单状态更新失败");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        // 写物流信息（UPSERT：已存在则更新）
+        OrderLogistics existing = orderLogisticsMapper.selectByOrderId(orderId);
+        if (existing == null) {
+            OrderLogistics logistics = new OrderLogistics();
+            logistics.setOrderId(orderId);
+            logistics.setCompany(req.getCompany());
+            logistics.setTrackingNo(req.getTrackingNo());
+            logistics.setStatus(1);
+            logistics.setDeleted(0);
+            logistics.setCreatedAt(now);
+            logistics.setUpdatedAt(now);
+            orderLogisticsMapper.insert(logistics);
+        } else {
+            existing.setCompany(req.getCompany());
+            existing.setTrackingNo(req.getTrackingNo());
+            existing.setStatus(1);
+            existing.setUpdatedAt(now);
+            orderLogisticsMapper.updateByOrderId(existing);
+        }
+        OrderStatusLog log = new OrderStatusLog();
+        log.setOrderId(orderId);
+        log.setFromStatus(current);
+        log.setToStatus(target);
+        log.setOperator("seller");
+        log.setRemark("卖家发货");
+        log.setDeleted(0);
+        log.setCreatedAt(now);
+        log.setUpdatedAt(now);
+        orderStatusLogMapper.insert(log);
+        // 发布发货事件，驱动通知模块生成「卖家已发货」站内信
+        eventPublisher.publish(new OrderShippedEvent(this, orderId,
+                order.getBuyerId(), order.getSellerId()));
+        return new ShipResultVO(orderId, order.getOrderNo(), target, now);
+    }
+
+    private boolean isBlank(String s) {
+        return s == null || s.trim().isEmpty();
     }
 
     @Override

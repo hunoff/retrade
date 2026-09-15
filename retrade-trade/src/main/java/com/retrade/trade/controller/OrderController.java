@@ -9,6 +9,8 @@ import com.retrade.trade.dto.CancelOrderResultVO;
 import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
 import com.retrade.trade.dto.CreateOrderResultVO;
+import com.retrade.trade.dto.ShipRequest;
+import com.retrade.trade.dto.ShipResultVO;
 import com.retrade.trade.service.OrderService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,6 +43,14 @@ public class OrderController {
     public Result<ConfirmReceiveResultVO> confirmReceive(@AuthenticationPrincipal Long memberId,
                                                           @PathVariable("orderId") Long orderId) {
         return Result.success(orderService.confirmReceive(memberId, orderId));
+    }
+
+    @PostMapping("/{orderId}/ship")
+    @Operation(summary = "卖家发货（PAID→SHIPPED）")
+    public Result<ShipResultVO> ship(@AuthenticationPrincipal Long memberId,
+                                     @PathVariable("orderId") Long orderId,
+                                     @RequestBody ShipRequest req) {
+        return Result.success(orderService.ship(memberId, orderId, req));
     }
 
     @PostMapping("/{orderId}/cancel")

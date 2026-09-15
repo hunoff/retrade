@@ -6,6 +6,8 @@ import com.retrade.trade.dto.CancelOrderResultVO;
 import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
 import com.retrade.trade.dto.CreateOrderResultVO;
+import com.retrade.trade.dto.ShipRequest;
+import com.retrade.trade.dto.ShipResultVO;
 
 /**
  * 订单业务接口。
@@ -30,6 +32,19 @@ public interface OrderService {
      * @param orderId  订单主键
      */
     ConfirmReceiveResultVO confirmReceive(Long memberId, Long orderId);
+
+    /**
+     * 卖家发货（担保交易：PAID(1) → SHIPPED(2)）。
+     *
+     * <p>仅 {@code PAID(1)} 态可发货：经状态机校验 {@code PAID --SHIP--> SHIPPED(2)}，
+     * 写订单状态日志，并写入 {@code order_logistics}（company / trackingNo）。
+     * 非卖家本人 / 状态非法均抛错。发货后发布 {@code OrderShippedEvent} 驱动通知模块生成「卖家已发货」站内信。</p>
+     *
+     * @param memberId 当前登录卖家 member.id
+     * @param orderId  订单主键
+     * @param req      物流信息（company / trackingNo）
+     */
+    ShipResultVO ship(Long memberId, Long orderId, ShipRequest req);
 
     /**
      * 买家取消本人待付款订单（步骤 6）。

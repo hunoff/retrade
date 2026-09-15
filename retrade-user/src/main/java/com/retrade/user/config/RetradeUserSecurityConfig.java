@@ -58,6 +58,12 @@ public class RetradeUserSecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/search").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/users/*/reviews").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/products/*/reviews").permitAll()
+                // 公开读：类目树 + 商品浏览（与 JwtAuthFilter.PUBLIC_PATHS / PUBLIC_GET_PATTERNS 对齐）
+                .requestMatchers(HttpMethod.GET, "/api/v1/categories").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/products").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/products/{id}").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/products/{id}/related").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/users/{sellerId}/products").permitAll()
                 .requestMatchers("/ws/im/**").permitAll()
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**",
                     "/v3/api-docs/**", "/swagger-resources/**", "/webjars/**").permitAll()

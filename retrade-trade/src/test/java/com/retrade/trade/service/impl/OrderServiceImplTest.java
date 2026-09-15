@@ -15,6 +15,7 @@ import com.retrade.trade.domain.Order;
 import com.retrade.trade.dto.ApplyRefundRequest;
 import com.retrade.trade.dto.CreateOrderRequest;
 import com.retrade.trade.mapper.OrderItemMapper;
+import com.retrade.trade.mapper.OrderLogisticsMapper;
 import com.retrade.trade.mapper.OrderMapper;
 import com.retrade.trade.mapper.OrderStatusLogMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,6 +59,8 @@ class OrderServiceImplTest {
     @Mock
     private OrderStatusLogMapper orderStatusLogMapper;
     @Mock
+    private OrderLogisticsMapper orderLogisticsMapper;
+    @Mock
     private ProductApi productApi;
     @Mock
     private UserApi userApi;
@@ -77,7 +80,7 @@ class OrderServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new OrderServiceImpl(orderMapper, orderItemMapper, orderStatusLogMapper,
-                productApi, userApi, paymentApi, stockLockManager, redisTemplate,
+                orderLogisticsMapper, productApi, userApi, paymentApi, stockLockManager, redisTemplate,
                 new com.fasterxml.jackson.databind.ObjectMapper(), eventPublisher);
     }
 

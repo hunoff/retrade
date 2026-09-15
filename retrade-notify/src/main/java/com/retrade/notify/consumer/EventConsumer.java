@@ -5,6 +5,7 @@ import com.retrade.common.event.AfterSaleCreatedEvent;
 import com.retrade.common.event.OrderCancelledEvent;
 import com.retrade.common.event.OrderConfirmedEvent;
 import com.retrade.common.event.OrderPaidEvent;
+import com.retrade.common.event.OrderShippedEvent;
 import com.retrade.common.event.ProductAuditEvent;
 import com.retrade.common.event.ReviewCreatedEvent;
 import org.springframework.stereotype.Component;
@@ -49,6 +50,14 @@ public class EventConsumer {
     public void onOrderConfirmed(OrderConfirmedEvent e) {
         notifyApi.notify(e.getSellerId(), 1, "订单已完成，款项已结算",
                 String.format("订单 #%d 买家已确认收货，款项已结算至你的账户", e.getOrderId()),
+                "order", e.getOrderId());
+    }
+
+    /** 卖家发货 → 通知买家待收货 */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onOrderShipped(OrderShippedEvent e) {
+        notifyApi.notify(e.getBuyerId(), 1, "卖家已发货",
+                String.format("订单 #%d 卖家已发货，请注意查收", e.getOrderId()),
                 "order", e.getOrderId());
     }
 
