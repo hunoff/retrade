@@ -1,4 +1,6 @@
 package com.retrade.user.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.core.domain.Result;
 import com.retrade.user.dto.AddressRequest;
@@ -30,6 +32,7 @@ import java.util.Map;
  * 由 {@code JwtAuthFilter} 校验并把 memberId 注入 SecurityContext，
  * 因此控制器用 {@code @AuthenticationPrincipal Long memberId} 直接取当前用户。</p>
  */
+@Tag(name = "用户 User", description = "用户资料与收货地址管理接口")
 @RestController
 @RequestMapping("/api/v1/users")
 public class UserController {
@@ -106,6 +109,7 @@ public class UserController {
     }
 
     /** 当前信用分与流水（M1 流水固定为空列表） */
+    @Operation(summary = "获取信用分与流水")
     @GetMapping("/credit")
     public Result<CreditVO> credit(@AuthenticationPrincipal Long memberId) {
         return Result.success(userService.getCredit(memberId));

@@ -1,4 +1,5 @@
 package com.retrade.common.api.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDateTime;
 
@@ -7,16 +8,26 @@ import java.time.LocalDateTime;
  *
  * <p>{@code type}：1 订单 / 2 售后 / 3 评价 / 4 商品审核 / 5 系统；{@code isRead}：0 未读 / 1 已读。</p>
  */
+@Schema(description = "通知视图（retrade-notify 实现 NotifyApi 后返回）")
 public class NotificationVO {
 
+    @Schema(description = "id")
     private Long id;
+    @Schema(description = "memberId")
     private Long memberId;
+    @Schema(description = "type")
     private int type;
+    @Schema(description = "title")
     private String title;
+    @Schema(description = "content")
     private String content;
+    @Schema(description = "refType")
     private String refType;
+    @Schema(description = "refId")
     private Long refId;
+    @Schema(description = "isRead")
     private Integer isRead;
+    @Schema(description = "createdAt")
     private LocalDateTime createdAt;
 
     public NotificationVO() {

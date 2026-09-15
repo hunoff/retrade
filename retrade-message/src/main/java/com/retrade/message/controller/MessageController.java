@@ -1,4 +1,6 @@
 package com.retrade.message.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.core.domain.Result;
 import com.retrade.message.dto.MessageVO;
@@ -19,6 +21,7 @@ import java.util.List;
  *   <li>{@code POST /api/v1/messages/offline-pull} —— 上线补拉离线未读（批量置已读）。</li>
  * </ul>
  */
+@Tag(name = "私信 Message", description = "私信消息接口")
 @RestController
 @RequestMapping("/api/v1/messages")
 public class MessageController {

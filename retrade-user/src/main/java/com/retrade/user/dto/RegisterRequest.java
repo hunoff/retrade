@@ -1,4 +1,5 @@
 package com.retrade.user.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.io.Serializable;
 
@@ -8,23 +9,29 @@ import java.io.Serializable;
  * <p>username 为登录名（必填、唯一）；phone/email 至少提供其一（可选，唯一）。
  * 密码明文，后端 BCrypt 加密后落库。</p>
  */
+@Schema(description = "注册请求（《P0 接口契约》§3.1）")
 public class RegisterRequest implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
     /** 登录名（必填，唯一） */
+    @Schema(description = "登录名（必填，唯一）")
     private String username;
 
     /** 手机号（可选，唯一） */
+    @Schema(description = "手机号（可选，唯一）")
     private String phone;
 
     /** 邮箱（可选，唯一） */
+    @Schema(description = "邮箱（可选，唯一）")
     private String email;
 
     /** 密码明文（必填，≥6 位） */
+    @Schema(description = "密码明文（必填，≥6 位）")
     private String password;
 
     /** 昵称（可选，默认取 username） */
+    @Schema(description = "昵称（可选，默认取 username）")
     private String nickname;
 
     public String getUsername() {

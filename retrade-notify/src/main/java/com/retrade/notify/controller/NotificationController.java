@@ -1,4 +1,6 @@
 package com.retrade.notify.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.api.NotifyApi;
 import com.retrade.common.api.dto.NotificationVO;
@@ -19,6 +21,7 @@ import java.util.List;
  * <p>列表与单条已读均须登录；{@code /api/v1/notifications} 已被 C2C 安全链
  * （{@code securityMatcher("/api/v1/**")}）兜底为 {@code authenticated()}，无需额外放行。</p>
  */
+@Tag(name = "通知 Notification", description = "站内通知接口")
 @RestController
 @RequestMapping("/api/v1/notifications")
 public class NotificationController {
@@ -39,6 +42,7 @@ public class NotificationController {
     }
 
     /** 标记单条已读（须本人，归属校验在 service 内） */
+    @Operation(summary = "标记通知已读")
     @PutMapping("/{id}/read")
     public Result<Void> markRead(@AuthenticationPrincipal Long memberId,
                                  @PathVariable("id") Long id) {

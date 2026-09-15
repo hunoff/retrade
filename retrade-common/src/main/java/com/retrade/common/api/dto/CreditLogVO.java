@@ -1,19 +1,29 @@
 package com.retrade.common.api.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDateTime;
 
 /**
  * 信用分变动日志视图（retrade-user 实现 CreditApi 后返回）。
  */
+@Schema(description = "信用分变动日志视图（retrade-user 实现 CreditApi 后返回）")
 public class CreditLogVO {
 
+    @Schema(description = "id")
     private Long id;
+    @Schema(description = "memberId")
     private Long memberId;
+    @Schema(description = "delta")
     private int delta;
+    @Schema(description = "balanceAfter")
     private int balanceAfter;
+    @Schema(description = "reason")
     private String reason;
+    @Schema(description = "refType")
     private String refType;
+    @Schema(description = "refId")
     private Long refId;
+    @Schema(description = "createdAt")
     private LocalDateTime createdAt;
 
     public CreditLogVO() {

@@ -1,4 +1,6 @@
 package com.retrade.search.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.api.dto.SearchParam;
 import com.retrade.common.api.dto.ProductSearchVO;
@@ -19,6 +21,7 @@ import java.math.BigDecimal;
  * <p>{@code GET /api/v1/search} 公开（安全链已放行 GET）。支持关键词 + 多维筛选 + 排序，
  * 返回结果标题/描述含关键词高亮，并补全卖家与类目信息；登录用户额外标记是否已收藏。</p>
  */
+@Tag(name = "搜索 Search", description = "商品搜索接口")
 @RestController
 @RequestMapping("/api/v1")
 public class SearchController {

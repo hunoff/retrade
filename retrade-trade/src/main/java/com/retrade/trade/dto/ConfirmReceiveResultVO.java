@@ -1,4 +1,5 @@
 package com.retrade.trade.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -6,14 +7,19 @@ import java.time.LocalDateTime;
 /**
  * 确认收货结果视图。
  */
+@Schema(description = "确认收货结果视图")
 public class ConfirmReceiveResultVO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @Schema(description = "orderId")
     private Long orderId;
+    @Schema(description = "orderNo")
     private String orderNo;
     /** 完成后订单状态（3=已完成） */
+    @Schema(description = "完成后订单状态（3=已完成）")
     private Integer status;
+    @Schema(description = "finishedAt")
     private LocalDateTime finishedAt;
 
     public ConfirmReceiveResultVO() {

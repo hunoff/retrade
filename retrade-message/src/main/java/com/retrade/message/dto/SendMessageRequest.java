@@ -1,4 +1,5 @@
 package com.retrade.message.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 发送私信请求体。
@@ -9,10 +10,14 @@ package com.retrade.message.dto;
  *   <li>{@code refProductId}：仅 type=2 时有效（引用商品外键，可空）。</li>
  * </ul>
  */
+@Schema(description = "发送私信请求体")
 public class SendMessageRequest {
 
+    @Schema(description = "content")
     private String content;
+    @Schema(description = "type")
     private Integer type;
+    @Schema(description = "refProductId")
     private Long refProductId;
 
     public String getContent() {

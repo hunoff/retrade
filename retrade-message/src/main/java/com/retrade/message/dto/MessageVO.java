@@ -1,4 +1,5 @@
 package com.retrade.message.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDateTime;
 
@@ -7,17 +8,28 @@ import java.time.LocalDateTime;
  *
  * <p>{@code refProductGrayed}：引用商品已下架/不存在时为 {@code true}，前端据此置灰卡片。</p>
  */
+@Schema(description = "私信消息视图")
 public class MessageVO {
 
+    @Schema(description = "id")
     private Long id;
+    @Schema(description = "conversationId")
     private Long conversationId;
+    @Schema(description = "senderId")
     private Long senderId;
+    @Schema(description = "receiverId")
     private Long receiverId;
+    @Schema(description = "content")
     private String content;
+    @Schema(description = "type")
     private Integer type;
+    @Schema(description = "refProductId")
     private Long refProductId;
+    @Schema(description = "refProductGrayed")
     private boolean refProductGrayed;
+    @Schema(description = "isRead")
     private Integer isRead;
+    @Schema(description = "createdAt")
     private LocalDateTime createdAt;
 
     public MessageVO() {

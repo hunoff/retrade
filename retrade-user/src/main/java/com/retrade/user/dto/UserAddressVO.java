@@ -1,4 +1,5 @@
 package com.retrade.user.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -6,18 +7,28 @@ import java.time.LocalDateTime;
 /**
  * 收货地址视图（/api/v1/users/addresses）。
  */
+@Schema(description = "收货地址视图（/api/v1/users/addresses）")
 public class UserAddressVO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @Schema(description = "id")
     private Long id;
+    @Schema(description = "receiver")
     private String receiver;
+    @Schema(description = "phone")
     private String phone;
+    @Schema(description = "province")
     private String province;
+    @Schema(description = "city")
     private String city;
+    @Schema(description = "district")
     private String district;
+    @Schema(description = "detail")
     private String detail;
+    @Schema(description = "isDefault")
     private Integer isDefault;
+    @Schema(description = "createdAt")
     private LocalDateTime createdAt;
 
     public Long getId() {

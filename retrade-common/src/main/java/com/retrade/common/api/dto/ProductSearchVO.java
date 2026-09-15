@@ -1,4 +1,5 @@
 package com.retrade.common.api.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -9,27 +10,41 @@ import java.math.BigDecimal;
  * <p>相比 {@code ProductListVO}，本类额外提供 {@code titleHighlight} / {@code descriptionHighlight}
  * （关键词高亮后的 HTML 片段，已做 HTML 转义）。前端按白名单渲染即可，无需二次转义。</p>
  */
+@Schema(description = "搜索结果卡片视图（M3 搜索模块对外返回，置于 retrade-common 便于 Controller 直接序列化）")
 public class ProductSearchVO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @Schema(description = "id")
     private Long id;
     /** 原标题（HTML 转义后，不含高亮标签） */
+    @Schema(description = "原标题（HTML 转义后，不含高亮标签）")
     private String title;
     /** 高亮后的标题 HTML 片段（已转义，关键词包裹 {@code <em class="hl">}） */
+    @Schema(description = "高亮后的标题 HTML 片段（已转义，关键词包裹 <em class=\"hl\">）")
     private String titleHighlight;
     /** 高亮后的描述 HTML 片段（可能较长，前端按需截断） */
+    @Schema(description = "高亮后的描述 HTML 片段（可能较长，前端按需截断）")
     private String descriptionHighlight;
+    @Schema(description = "coverImage")
     private String coverImage;
+    @Schema(description = "price")
     private BigDecimal price;
+    @Schema(description = "conditionLevel")
     private Integer conditionLevel;
+    @Schema(description = "favCount")
     private Integer favCount;
+    @Schema(description = "viewCount")
     private Integer viewCount;
     /** 卖家公开概要（来自 UserApi.getSellerBriefs） */
+    @Schema(description = "卖家公开概要（来自 UserApi.getSellerBriefs）")
     private SellerBrief seller;
+    @Schema(description = "categoryId")
     private Long categoryId;
+    @Schema(description = "categoryName")
     private String categoryName;
     /** 当前登录用户是否已收藏（未登录为 false） */
+    @Schema(description = "当前登录用户是否已收藏（未登录为 false）")
     private Boolean favorited;
 
     public ProductSearchVO() {

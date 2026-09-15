@@ -1,4 +1,6 @@
 package com.retrade.payment.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.core.domain.Result;
 import com.retrade.payment.service.PaymentService;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>身份沿用 C2C 登录态（{@code @AuthenticationPrincipal Long} 取操作者 member.id）；
  * 真实平台管理员角色门禁由 M4 拆 {@code retrade-admin} 时接入，本期仅按 operatorType 区分操作方。</p>
  */
+@Tag(name = "售后 AfterSale", description = "售后退款与仲裁处理接口")
 @RestController
 @RequestMapping("/api/v1")
 public class AfterSaleController {
@@ -43,6 +46,7 @@ public class AfterSaleController {
     }
 
     /** 平台仲裁判买家胜 → 执行退款（operatorType=2） */
+    @Operation(summary = "平台仲裁判买家胜（执行退款）")
     @PostMapping("/admin/after-sales/{afterNo}/refund")
     public Result<Void> adminRefund(@AuthenticationPrincipal Long adminId,
                                     @PathVariable("afterNo") String afterNo,

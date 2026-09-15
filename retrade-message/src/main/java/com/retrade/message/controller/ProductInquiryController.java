@@ -1,4 +1,6 @@
 package com.retrade.message.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.core.domain.Result;
 import com.retrade.message.dto.InquiryVO;
@@ -22,6 +24,7 @@ import java.util.List;
  *   <li>{@code POST /api/v1/products/{id}/inquiries} —— 登录用户发布；敏感词过滤 + 商品存在校验（A2001）。</li>
  * </ul>
  */
+@Tag(name = "商品咨询 ProductInquiry", description = "商品异步咨询接口")
 @RestController
 @RequestMapping("/api/v1/products")
 public class ProductInquiryController {
@@ -33,6 +36,7 @@ public class ProductInquiryController {
     }
 
     /** 商品咨询列表（公开） */
+    @Operation(summary = "获取商品咨询列表")
     @GetMapping("/{productId}/inquiries")
     public Result<List<InquiryVO>> list(@PathVariable("productId") Long productId) {
         return Result.success(inquiryService.listByProduct(productId));

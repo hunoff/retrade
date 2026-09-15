@@ -46,7 +46,9 @@ public class RetradeUserSecurityConfig {
                                               C2cAccessDeniedHandler accessDeniedHandler) throws Exception {
         JwtAuthFilter jwtAuthFilter = new JwtAuthFilter(jwtUtil, objectMapper);
         http
-            .securityMatcher("/api/v1/**", "/ws/im/**")
+            .securityMatcher("/api/v1/**", "/ws/im/**",
+                "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html",
+                "/swagger-resources/**", "/webjars/**")
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(c2cCorsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -57,6 +59,8 @@ public class RetradeUserSecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/users/*/reviews").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/products/*/reviews").permitAll()
                 .requestMatchers("/ws/im/**").permitAll()
+                .requestMatchers("/swagger-ui.html", "/swagger-ui/**",
+                    "/v3/api-docs/**", "/swagger-resources/**", "/webjars/**").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
             .exceptionHandling(ex -> ex

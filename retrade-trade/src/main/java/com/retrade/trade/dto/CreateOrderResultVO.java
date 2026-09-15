@@ -1,4 +1,5 @@
 package com.retrade.trade.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -6,12 +7,18 @@ import java.time.LocalDateTime;
 /**
  * 下单结果 VO。
  */
+@Schema(description = "下单结果 VO")
 public class CreateOrderResultVO {
 
+    @Schema(description = "orderId")
     private Long orderId;
+    @Schema(description = "orderNo")
     private String orderNo;
+    @Schema(description = "amount")
     private BigDecimal amount;
+    @Schema(description = "paymentNo")
     private String paymentNo;
+    @Schema(description = "expireAt")
     private LocalDateTime expireAt;
 
     public CreateOrderResultVO() {

@@ -1,4 +1,5 @@
 package com.retrade.trade.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import com.retrade.common.api.ProductApi.ProductSummary;
 
@@ -7,17 +8,28 @@ import java.math.BigDecimal;
 /**
  * 购物车项展示 VO（内嵌商品概要，便于前端置灰/展示）。
  */
+@Schema(description = "购物车项展示 VO（内嵌商品概要，便于前端置灰/展示）")
 public class CartItemVO {
 
+    @Schema(description = "id")
     private Long id;
+    @Schema(description = "productId")
     private Long productId;
+    @Schema(description = "quantity")
     private Integer quantity;
+    @Schema(description = "sellerId")
     private Long sellerId;
+    @Schema(description = "title")
     private String title;
+    @Schema(description = "price")
     private BigDecimal price;
+    @Schema(description = "coverImage")
     private String coverImage;
+    @Schema(description = "status")
     private Integer status;
+    @Schema(description = "stock")
     private int stock;
+    @Schema(description = "onSale")
     private boolean onSale;
 
     public CartItemVO() {

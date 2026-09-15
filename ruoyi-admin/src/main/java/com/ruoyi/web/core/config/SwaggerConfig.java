@@ -24,15 +24,15 @@ public class SwaggerConfig
     private RuoYiConfig ruoyiConfig;
     
     /**
-     * 自定义的 OpenAPI 对象
+     * 自定义的 OpenAPI 对象（覆盖 C2C {@code /api/v1/**} 全部接口）
      */
     @Bean
     public OpenAPI customOpenApi()
     {
         return new OpenAPI().components(new Components()
-            // 设置认证的请求头
-            .addSecuritySchemes("apikey", securityScheme()))
-            .addSecurityItem(new SecurityRequirement().addList("apikey"))
+            // C2C 用 JWT Bearer：swagger-ui 的 Authorize 按钮填 accessToken 即可
+            .addSecuritySchemes("bearerAuth", securityScheme()))
+            .addSecurityItem(new SecurityRequirement().addList("bearerAuth"))
             .info(getApiInfo());
     }
     
@@ -40,10 +40,11 @@ public class SwaggerConfig
     public SecurityScheme securityScheme()
     {
         return new SecurityScheme()
-            .type(SecurityScheme.Type.APIKEY)
-            .name("Authorization")
+            .type(SecurityScheme.Type.HTTP)
+            .scheme("bearer")
+            .bearerFormat("JWT")
             .in(SecurityScheme.In.HEADER)
-            .scheme("Bearer");
+            .name("Authorization");
     }
     
     /**
@@ -53,9 +54,11 @@ public class SwaggerConfig
     {
         return new Info()
             // 设置标题
-            .title("标题：若依管理系统_接口文档")
+            .title("闲转 Retrade · C2C 开放接口文档")
             // 描述
-            .description("描述：用于管理集团旗下公司的人员信息,具体包括XXX,XXX模块...")
+            .description("二手交易平台闲转（Retrade）C2C 端 API（前缀 /api/v1/**），涵盖用户、认证、商品、类目、"
+                + "购物车、订单、支付、售后、评价、通知、私信会话、商品咨询、搜索、推荐与平台后台等模块。"
+                + "除公开读接口外，其余端点需携带 Authorization: Bearer <accessToken>。")
             // 作者信息
             .contact(new Contact().name(ruoyiConfig.getName()))
             // 版本

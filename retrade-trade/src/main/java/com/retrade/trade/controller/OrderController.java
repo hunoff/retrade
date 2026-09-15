@@ -1,4 +1,6 @@
 package com.retrade.trade.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.core.domain.Result;
 import com.retrade.trade.dto.ApplyRefundRequest;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 订单接口（C 端，须登录）。
  */
+@Tag(name = "订单 Order", description = "订单创建与状态流转接口")
 @RestController
 @RequestMapping("/api/v1/orders")
 public class OrderController {

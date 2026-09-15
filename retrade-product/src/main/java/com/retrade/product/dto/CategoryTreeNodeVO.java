@@ -1,4 +1,5 @@
 package com.retrade.product.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.io.Serializable;
 import java.util.List;
@@ -6,15 +7,21 @@ import java.util.List;
 /**
  * 类目树节点（GET /api/v1/categories 的返回结构，一二级）。
  */
+@Schema(description = "类目树节点（GET /api/v1/categories 的返回结构，一二级）")
 public class CategoryTreeNodeVO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @Schema(description = "id")
     private Long id;
+    @Schema(description = "name")
     private String name;
+    @Schema(description = "level")
     private Integer level;
+    @Schema(description = "sort")
     private Integer sort;
     /** 二级类目列表；一级节点才有内容，二级节点为空列表 */
+    @Schema(description = "二级类目列表；一级节点才有内容，二级节点为空列表")
     private List<CategoryTreeNodeVO> children;
 
     public CategoryTreeNodeVO() {

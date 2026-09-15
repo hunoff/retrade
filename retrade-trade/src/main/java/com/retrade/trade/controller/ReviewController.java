@@ -1,4 +1,6 @@
 package com.retrade.trade.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.api.ReviewApi;
 import com.retrade.common.api.dto.ReviewVO;
@@ -19,6 +21,7 @@ import java.util.List;
  *
  * <p>提交评价须登录且为订单买家本人；查看某用户/某商品的评价公开（安全链已放行对应 GET）。</p>
  */
+@Tag(name = "评价 Review", description = "订单评价接口")
 @RestController
 @RequestMapping("/api/v1")
 public class ReviewController {
@@ -43,6 +46,7 @@ public class ReviewController {
     }
 
     /** 某用户收到的全部评价（公开） */
+    @Operation(summary = "获取用户收到的评价")
     @GetMapping("/users/{userId}/reviews")
     public Result<List<ReviewVO>> listByUser(@PathVariable("userId") Long userId) {
         return Result.success(reviewApi.listByUser(userId));

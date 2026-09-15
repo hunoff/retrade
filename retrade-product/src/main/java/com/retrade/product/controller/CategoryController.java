@@ -1,4 +1,6 @@
 package com.retrade.product.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.core.domain.Result;
 import com.retrade.product.dto.CategoryTreeNodeVO;
@@ -15,6 +17,7 @@ import java.util.List;
  * <p>{@code GET /api/v1/categories} 为<b>公开</b>接口（无需登录），
  * 已在 {@code JwtAuthFilter} 的白名单中放行。</p>
  */
+@Tag(name = "类目 Category", description = "商品类目树接口")
 @RestController
 @RequestMapping("/api/v1/categories")
 public class CategoryController {
@@ -26,6 +29,7 @@ public class CategoryController {
     }
 
     /** 一二级类目树 */
+    @Operation(summary = "获取一二级类目树")
     @GetMapping
     public Result<List<CategoryTreeNodeVO>> tree() {
         return Result.success(categoryService.tree());

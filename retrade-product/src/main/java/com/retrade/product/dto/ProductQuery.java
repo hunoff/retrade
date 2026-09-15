@@ -1,4 +1,5 @@
 package com.retrade.product.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -9,27 +10,37 @@ import java.math.BigDecimal;
  * <p>{@code sort} 取值：{@code newest}(默认) / {@code price_asc} / {@code price_desc} / {@code credit}。
  * 排序在 mapper 里用静态分支映射，不会把入参拼进 SQL。</p>
  */
+@Schema(description = "商品列表查询条件（《P0 接口契约》§4.1）")
 public class ProductQuery implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
     /** 页码，从 1 开始 */
+    @Schema(description = "页码，从 1 开始")
     private Integer page = 1;
     /** 每页条数 */
+    @Schema(description = "每页条数")
     private Integer size = 20;
     /** 二级类目 id */
+    @Schema(description = "二级类目 id")
     private Long categoryId;
     /** 标题/描述模糊匹配 */
+    @Schema(description = "标题/描述模糊匹配")
     private String keyword;
     /** 价格下限 */
+    @Schema(description = "价格下限")
     private BigDecimal minPrice;
     /** 价格上限 */
+    @Schema(description = "价格上限")
     private BigDecimal maxPrice;
     /** 成色 1–5 */
+    @Schema(description = "成色 1–5")
     private Integer conditionLevel;
     /** 卖家 member.id */
+    @Schema(description = "卖家 member.id")
     private Long sellerId;
     /** newest / price_asc / price_desc / credit */
+    @Schema(description = "newest / price_asc / price_desc / credit")
     private String sort = "newest";
 
     public Integer getPage() {

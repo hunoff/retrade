@@ -1,4 +1,6 @@
 package com.retrade.trade.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.core.domain.Result;
 import com.retrade.trade.dto.CartAddRequest;
@@ -20,6 +22,7 @@ import java.util.List;
 /**
  * 购物车接口（C 端，须登录）。
  */
+@Tag(name = "购物车 Cart", description = "购物车管理接口")
 @RestController
 @RequestMapping("/api/v1/cart")
 public class CartController {
@@ -36,6 +39,7 @@ public class CartController {
         return Result.success();
     }
 
+    @Operation(summary = "获取购物车列表")
     @GetMapping
     public Result<List<CartItemVO>> list(@AuthenticationPrincipal Long memberId) {
         return Result.success(cartService.listCart(memberId));

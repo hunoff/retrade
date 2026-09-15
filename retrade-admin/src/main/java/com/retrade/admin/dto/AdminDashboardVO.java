@@ -1,4 +1,5 @@
 package com.retrade.admin.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -9,19 +10,25 @@ import java.math.BigDecimal;
  * <p>指标分组：注册用户 / 成交 GMV / 订单 / 纠纷。所有金额单位为元（BigDecimal），
  * 纠纷率 {@code disputes.rate} 为小数（如 0.0211 表示 2.11%）。</p>
  */
+@Schema(description = "管理后台数据看板视图（M4 步骤7）")
 public class AdminDashboardVO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
     /** 注册用户指标 */
+    @Schema(description = "注册用户指标")
     private RegistrationStat registrations;
     /** 成交 GMV 指标（已支付且未退款） */
+    @Schema(description = "成交 GMV 指标（已支付且未退款）")
     private GmvStat gmv;
     /** 订单指标 */
+    @Schema(description = "订单指标")
     private OrderStat orders;
     /** 纠纷指标 */
+    @Schema(description = "纠纷指标")
     private DisputeStat disputes;
     /** 数据生成时间（ISO 字符串），前端展示「数据截至」用 */
+    @Schema(description = "数据生成时间（ISO 字符串），前端展示「数据截至」用")
     private String generatedAt;
 
     public AdminDashboardVO() {
@@ -71,10 +78,13 @@ public class AdminDashboardVO implements Serializable {
     public static class RegistrationStat implements Serializable {
         private static final long serialVersionUID = 1L;
         /** 累计注册 */
+        @Schema(description = "累计注册")
         private long total;
         /** 今日新增 */
+        @Schema(description = "今日新增")
         private long today;
         /** 近 7 日新增 */
+        @Schema(description = "近 7 日新增")
         private long last7d;
 
         public RegistrationStat() {
@@ -115,8 +125,10 @@ public class AdminDashboardVO implements Serializable {
     public static class GmvStat implements Serializable {
         private static final long serialVersionUID = 1L;
         /** 累计 GMV */
+        @Schema(description = "累计 GMV")
         private BigDecimal total;
         /** 今日 GMV */
+        @Schema(description = "今日 GMV")
         private BigDecimal today;
 
         public GmvStat() {
@@ -148,12 +160,16 @@ public class AdminDashboardVO implements Serializable {
     public static class OrderStat implements Serializable {
         private static final long serialVersionUID = 1L;
         /** 累计订单 */
+        @Schema(description = "累计订单")
         private long total;
         /** 今日新增订单 */
+        @Schema(description = "今日新增订单")
         private long today;
         /** 待发货（status=1） */
+        @Schema(description = "待发货（status=1）")
         private long pendingShipment;
         /** 待收货（status=2） */
+        @Schema(description = "待收货（status=2）")
         private long pendingReceipt;
 
         public OrderStat() {
@@ -203,10 +219,13 @@ public class AdminDashboardVO implements Serializable {
     public static class DisputeStat implements Serializable {
         private static final long serialVersionUID = 1L;
         /** 涉及纠纷订单数（退款中 + 退款完成） */
+        @Schema(description = "涉及纠纷订单数（退款中 + 退款完成）")
         private long refundOrders;
         /** 待处理纠纷（退款中 status=5，等待仲裁） */
+        @Schema(description = "待处理纠纷（退款中 status=5，等待仲裁）")
         private long pendingRefund;
         /** 纠纷率（小数，= refundOrders / 累计订单数） */
+        @Schema(description = "纠纷率（小数，= refundOrders / 累计订单数）")
         private double rate;
 
         public DisputeStat() {

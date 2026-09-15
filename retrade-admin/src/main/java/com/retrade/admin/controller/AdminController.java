@@ -1,4 +1,6 @@
 package com.retrade.admin.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.admin.dto.AdminDashboardVO;
 import com.retrade.admin.dto.AdminOrderDetailVO;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>所有端点均标注 {@link RequireAdmin}，由 retrade-common 的 {@code AdminAuthAspect}
  * 校验 {@code member.role == 2}（否则 {@code A0003}）；C2C 安全链已兜底为 {@code authenticated()}。</p>
  */
+@Tag(name = "平台后台 Admin", description = "平台管理后台接口")
 @RestController
 @RequestMapping("/api/v1/admin")
 public class AdminController {
@@ -143,6 +146,7 @@ public class AdminController {
      * 管理员逻辑删除类目（M4 步骤7 类目配置）：一级类目若仍含子类目则拒绝（A0006）。
      */
     @RequireAdmin
+    @Operation(summary = "删除类目")
     @DeleteMapping("/categories/{id}")
     public Result<Void> deleteCategory(@AuthenticationPrincipal Long adminId,
                                        @PathVariable Long id) {

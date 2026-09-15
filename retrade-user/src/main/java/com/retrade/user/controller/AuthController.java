@@ -1,4 +1,6 @@
 package com.retrade.user.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.core.domain.Result;
 import com.retrade.user.dto.LoginRequest;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>路径前缀 {@code /api/v1/auth}，公开白名单见 {@code RetradeUserSecurityConfig}。</p>
  */
+@Tag(name = "认证 Auth", description = "C2C 登录注册与令牌管理接口")
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
@@ -32,6 +35,7 @@ public class AuthController {
         return Result.success(authService.register(request));
     }
 
+    @Operation(summary = "用户登录")
     @PostMapping("/login")
     public Result<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
         return Result.success(authService.login(request));
@@ -42,6 +46,7 @@ public class AuthController {
         return Result.success(authService.refresh(request.getRefreshToken()));
     }
 
+    @Operation(summary = "用户登出")
     @PostMapping("/logout")
     public Result<Void> logout() {
         // 无状态 JWT：服务端不持有会话，客户端丢弃令牌即可；预留后续黑名单扩展点

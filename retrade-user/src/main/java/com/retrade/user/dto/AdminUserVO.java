@@ -1,4 +1,5 @@
 package com.retrade.user.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDateTime;
 
@@ -7,22 +8,34 @@ import java.time.LocalDateTime;
  *
  * <p>phone / email 已脱敏；role / status 附带中文文案，便于后台直接展示。</p>
  */
+@Schema(description = "后台用户列表视图（步骤 7）")
 public class AdminUserVO {
 
+    @Schema(description = "id")
     private Long id;
+    @Schema(description = "username")
     private String username;
+    @Schema(description = "nickname")
     private String nickname;
     /** 脱敏手机号 */
+    @Schema(description = "脱敏手机号")
     private String phone;
     /** 脱敏邮箱 */
+    @Schema(description = "脱敏邮箱")
     private String email;
     /** 0 普通用户 1 认证商家 */
+    @Schema(description = "0 普通用户 1 认证商家")
     private Integer role;
+    @Schema(description = "roleText")
     private String roleText;
     /** 0 禁用 1 正常 */
+    @Schema(description = "0 禁用 1 正常")
     private Integer status;
+    @Schema(description = "statusText")
     private String statusText;
+    @Schema(description = "creditScore")
     private Integer creditScore;
+    @Schema(description = "createdAt")
     private LocalDateTime createdAt;
 
     public Long getId() {

@@ -1,4 +1,5 @@
 package com.retrade.common.api.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.io.Serializable;
 
@@ -7,15 +8,22 @@ import java.io.Serializable;
  *
  * <p>交易域拿到后序列化为 {@code orders.address_snapshot} 的 JSON 落库，避免下单后地址变更导致订单信息失真。</p>
  */
+@Schema(description = "收货地址快照（跨模块传输对象，置于 retrade-common）")
 public class AddressSnapshot implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @Schema(description = "receiver")
     private String receiver;
+    @Schema(description = "phone")
     private String phone;
+    @Schema(description = "province")
     private String province;
+    @Schema(description = "city")
     private String city;
+    @Schema(description = "district")
     private String district;
+    @Schema(description = "detail")
     private String detail;
 
     public AddressSnapshot() {

@@ -1,19 +1,29 @@
 package com.retrade.common.api.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDateTime;
 
 /**
  * 后台操作留痕视图（BR6 审计）。admin_operation_log 跨模块读取用。
  */
+@Schema(description = "后台操作留痕视图（BR6 审计）")
 public class AdminOpLogVO {
 
+    @Schema(description = "id")
     private Long id;
+    @Schema(description = "adminId")
     private Long adminId;
+    @Schema(description = "adminName")
     private String adminName;
+    @Schema(description = "action")
     private String action;
+    @Schema(description = "targetType")
     private String targetType;
+    @Schema(description = "targetId")
     private Long targetId;
+    @Schema(description = "detail")
     private String detail;
+    @Schema(description = "createdAt")
     private LocalDateTime createdAt;
 
     public AdminOpLogVO() {

@@ -1,4 +1,6 @@
 package com.retrade.message.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.core.domain.PageVO;
 import com.retrade.common.core.domain.Result;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
  *   <li>{@code POST /api/v1/conversations/{id}/messages} —— 发送私信（敏感词过滤 + 归属校验）。</li>
  * </ul>
  */
+@Tag(name = "会话 Conversation", description = "私信会话接口")
 @RestController
 @RequestMapping("/api/v1/conversations")
 public class ConversationController {
@@ -65,6 +68,7 @@ public class ConversationController {
     }
 
     /** 发送私信 */
+    @Operation(summary = "发送私信")
     @PostMapping("/{id}/messages")
     public Result<MessageVO> send(@AuthenticationPrincipal Long memberId,
                                   @PathVariable("id") Long conversationId,

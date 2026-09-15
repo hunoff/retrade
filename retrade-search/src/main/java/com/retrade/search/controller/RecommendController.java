@@ -1,4 +1,6 @@
 package com.retrade.search.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.api.dto.ProductSearchVO;
 import com.retrade.common.core.domain.Result;
@@ -16,6 +18,7 @@ import java.util.List;
  * <p>{@code GET /api/v1/recommend/guess} 需登录（安全链要求 JWT）。返回规则版推荐列表，
  * 结果缓存 5min。</p>
  */
+@Tag(name = "推荐 Recommend", description = "个性化推荐接口")
 @RestController
 @RequestMapping("/api/v1")
 public class RecommendController {
@@ -26,6 +29,7 @@ public class RecommendController {
         this.recommendService = recommendService;
     }
 
+    @Operation(summary = "猜你喜欢推荐")
     @GetMapping("/recommend/guess")
     public Result<List<ProductSearchVO>> guess(@AuthenticationPrincipal Long memberId) {
         return Result.success(recommendService.guess(memberId));

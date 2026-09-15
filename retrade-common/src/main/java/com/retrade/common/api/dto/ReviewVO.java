@@ -1,4 +1,5 @@
 package com.retrade.common.api.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -6,17 +7,28 @@ import java.util.List;
 /**
  * 评价视图（retrade-trade 实现 ReviewApi 后返回）。
  */
+@Schema(description = "评价视图（retrade-trade 实现 ReviewApi 后返回）")
 public class ReviewVO {
 
+    @Schema(description = "id")
     private Long id;
+    @Schema(description = "orderId")
     private Long orderId;
+    @Schema(description = "productId")
     private Long productId;
+    @Schema(description = "reviewerId")
     private Long reviewerId;
+    @Schema(description = "reviewerName")
     private String reviewerName;
+    @Schema(description = "targetId")
     private Long targetId;
+    @Schema(description = "rating")
     private int rating;
+    @Schema(description = "content")
     private String content;
+    @Schema(description = "field")
     private List<String> images;
+    @Schema(description = "createdAt")
     private LocalDateTime createdAt;
 
     public ReviewVO() {

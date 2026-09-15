@@ -59,5 +59,12 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- SpringDoc 注解（@Schema/@Tag/@Operation）：仅注解，无运行时依赖；
+             供 retrade-common 的 DTO 与各 retrade-* 模块 Controller 文档化，随 retrade-common 传递至所有业务模块 -->
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations</artifactId>
+            <version>2.2.20</version>
+        </dependency>
     </dependencies>
 </project>

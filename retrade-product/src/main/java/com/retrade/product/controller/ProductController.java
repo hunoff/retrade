@@ -1,4 +1,6 @@
 package com.retrade.product.controller;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.retrade.common.core.domain.PageVO;
 import com.retrade.common.core.domain.Result;
@@ -33,6 +35,7 @@ import java.util.Map;
  * 已在 {@code JwtAuthFilter} 中按「GET + 路径模式」放行；发布/编辑/下架/上传/收藏需 Bearer 令牌，
  * 由 {@code @AuthenticationPrincipal Long memberId} 取当前用户。</p>
  */
+@Tag(name = "商品 Product", description = "商品发布/查询/收藏接口")
 @RestController
 @RequestMapping("/api/v1/products")
 public class ProductController {
@@ -103,6 +106,7 @@ public class ProductController {
     }
 
     /** 取消收藏（幂等） */
+    @Operation(summary = "取消收藏商品")
     @DeleteMapping("/{id}/favorite")
     public Result<Void> unfavorite(@AuthenticationPrincipal Long memberId,
                                    @PathVariable Long id) {

@@ -1,4 +1,5 @@
 package com.retrade.product.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.io.Serializable;
 
@@ -7,13 +8,18 @@ import java.io.Serializable;
  *
  * <p>只暴露公开字段：昵称 / 头像 / 信用分，不含手机号邮箱。</p>
  */
+@Schema(description = "卖家概要（《P0 接口契约》§2.2 的 seller 对象）")
 public class SellerBriefVO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @Schema(description = "id")
     private Long id;
+    @Schema(description = "nickname")
     private String nickname;
+    @Schema(description = "avatar")
     private String avatar;
+    @Schema(description = "creditScore")
     private Integer creditScore;
 
     public SellerBriefVO() {

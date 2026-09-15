@@ -1,4 +1,5 @@
 package com.retrade.product.dto;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -7,26 +8,42 @@ import java.util.List;
 /**
  * 商品详情视图（《P0 接口契约》§4.2）。
  */
+@Schema(description = "商品详情视图（《P0 接口契约》§4.2）")
 public class ProductDetailVO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    @Schema(description = "id")
     private Long id;
+    @Schema(description = "title")
     private String title;
+    @Schema(description = "description")
     private String description;
+    @Schema(description = "price")
     private BigDecimal price;
+    @Schema(description = "originalPrice")
     private BigDecimal originalPrice;
+    @Schema(description = "stock")
     private Integer stock;
+    @Schema(description = "conditionLevel")
     private Integer conditionLevel;
+    @Schema(description = "conditionText")
     private String conditionText;
+    @Schema(description = "status")
     private Integer status;
+    @Schema(description = "viewCount")
     private Integer viewCount;
+    @Schema(description = "favCount")
     private Integer favCount;
     /** 图片 URL 列表（≤9 张，按 sort 升序） */
+    @Schema(description = "图片 URL 列表（≤9 张，按 sort 升序）")
     private List<String> images;
+    @Schema(description = "category")
     private CategoryBriefVO category;
+    @Schema(description = "seller")
     private SellerBriefVO seller;
     /** 同类推荐（同卖家/同类目在售，≤6 条） */
+    @Schema(description = "同类推荐（同卖家/同类目在售，≤6 条）")
     private List<ProductListVO> related;
 
     public Long getId() {
