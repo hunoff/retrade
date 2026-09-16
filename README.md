@@ -13,7 +13,7 @@
 ## 分支策略
 
 - `main`：稳定、可发布分支
-- `develop`：日常集成分支，M0–M5 功能在此汇总（**M5 已完成，待 `git push origin develop`**）
+- `develop`：日常集成分支，M0–M5 功能在此汇总（**已 push 同步**；每次 push/PR 自动跑 CI 集成测试）
 - `feature/*`：从 develop 切出，完成后合回 develop
 
 ## 模块结构（Maven）
@@ -88,6 +88,16 @@ bash scripts/run-app.sh
 bash scripts/run-integration-tests.sh     # 集成测试（需 retrade_test + Redis）
 bash scripts/smoke-api.sh 8081           # 全栈冒烟
 ```
+
+## 持续集成（GitHub Actions）
+
+`.github/workflows/ci.yml` 在 `push` / `pull_request` 到 `main` / `develop` 时自动运行：
+
+- **backend**：JDK 21 + Maven 3.9.16（仓库无 Maven Wrapper，CI 显式安装）`mvn clean package -DskipTests`，产出 `ruoyi-admin.jar`。
+- **integration-tests**：起 `mysql:8.0` + `redis:7` 服务容器，导入 RuoYi 基础表（`ry_20260417.sql` / `quartz.sql`）+ Flyway 建业务表，跑 `mvn -pl ruoyi-admin -am test -Dtest='*FlowIT'` —— 即 6 个主链路集成用例（BR1/BR2/BR5/BR6/BR7 + 仲裁）。等价于本机 `bash scripts/run-integration-tests.sh`。
+- **frontend**：`ruoyi-ui` 装依赖 + `npm run build:prod`。
+
+> 支付保持 **sandbox**（`SandboxGateway` 默认激活），真实渠道接入不在本期范围。
 
 ## 关键约定
 

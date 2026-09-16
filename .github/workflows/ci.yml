@@ -18,15 +18,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
           cache: maven
 
-      # 注意：仓库根的 ./mvn.sh 只是本地沙箱里绕过 Windows/Cygwin 路径问题的启动器，
-      # CI 在 ubuntu 上直接使用 setup-java 自带的 mvn。
+      # 仓库无 Maven Wrapper（无 mvnw），CI runner 不自带 Maven，需显式安装。
+      - name: Set up Maven
+        uses: stCarolas/setup-maven@v5
+        with:
+          maven-version: '3.9.16'
+
       - name: Build with Maven
         run: mvn -B -ntp clean package -DskipTests
 
@@ -36,6 +40,62 @@ jobs:
           name: ruoyi-admin
           path: ruoyi-admin/target/*.jar
           if-no-files-found: warn
+
+  # 主链路集成测试：起 MySQL8 + Redis7 容器，导入 RuoYi 基础表 + Flyway 建业务表后跑 *FlowIT。
+  # 覆盖 BR1/BR2/BR5/BR6/BR7 + 仲裁；等价于本机 `bash scripts/run-integration-tests.sh`。
+  integration-tests:
+    name: Integration tests (MySQL + Redis)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: 123456
+          MYSQL_DATABASE: retrade_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -p123456"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Maven
+        uses: stCarolas/setup-maven@v5
+        with:
+          maven-version: '3.9.16'
+
+      # 集成测试依赖 RuoYi 基础表（sys_config / sys_dict / sys_job / quartz），不在 Flyway 管理范围内。
+      - name: Install MySQL client
+        run: sudo apt-get update && sudo apt-get install -y mysql-client
+
+      - name: Import RuoYi base schema into retrade_test
+        run: |
+          mysql -h 127.0.0.1 -uroot -p123456 --default-character-set=utf8mb4 retrade_test < sql/ry_20260417.sql
+          mysql -h 127.0.0.1 -uroot -p123456 --default-character-set=utf8mb4 retrade_test < sql/quartz.sql
+
+      - name: Run integration tests (*FlowIT)
+        run: mvn -B -ntp -pl ruoyi-admin -am test -Dtest='*FlowIT' -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports-it
+          path: ruoyi-admin/target/surefire-reports/
 
   frontend:
     name: Frontend build
