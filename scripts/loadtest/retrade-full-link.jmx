@@ -1,0 +1,619 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6">
+  <hashTree>
+    <TestPlan guiclass="org.apache.jmeter.control.gui.TestPlanGui" testclass="org.apache.jmeter.control.TestPlan" testname="闲转 Retrade 全链路压测" enabled="true">
+      <stringProp name="TestPlan.comments">k6 为主方案；本 JMeter 计划覆盖担保交易主链路</stringProp>
+      <boolProp name="TestPlan.functional_mode">false</boolProp>
+      <boolProp name="TestPlan.tearDown_on_shutdown">true</boolProp>
+      <boolProp name="TestPlan.serialize_threadgroups">false</boolProp>
+      <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户自定义变量" enabled="true">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="baseUrl" elementType="Argument">
+            <stringProp name="Argument.name">baseUrl</stringProp>
+            <stringProp name="Argument.value">${__P(baseUrl,http://localhost:8081)}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="password" elementType="Argument">
+            <stringProp name="Argument.name">password</stringProp>
+            <stringProp name="Argument.value">${__P(password,Test@123456)}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="catId" elementType="Argument">
+            <stringProp name="Argument.name">catId</stringProp>
+            <stringProp name="Argument.value">${__P(catId,101)}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+      <stringProp name="TestPlan.user_define_classpath"></stringProp>
+    </TestPlan>
+    <hashTree>
+      <ThreadGroup guiclass="org.apache.jmeter.threads.gui.ThreadGroupGui" testclass="org.apache.jmeter.threads.ThreadGroup" testname="全链路交易" enabled="true">
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="org.apache.jmeter.control.gui.LoopControlPanel" testclass="org.apache.jmeter.control.LoopController" testname="循环控制器" enabled="true">
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+          <stringProp name="LoopController.loops">${__P(loop,10)}</stringProp>
+        </elementProp>
+        <stringProp name="ThreadGroup.num_threads">${__P(threads,20)}</stringProp>
+        <stringProp name="ThreadGroup.ramp_time">${__P(rampup,60)}</stringProp>
+        <boolProp name="ThreadGroup.scheduler">false</boolProp>
+        <stringProp name="ThreadGroup.duration"></stringProp>
+        <stringProp name="ThreadGroup.delay"></stringProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+      </ThreadGroup>
+      <hashTree>
+        <ConfigTestElement guiclass="org.apache.jmeter.config.gui.HttpDefaultsGui" testclass="org.apache.jmeter.protocol.http.config.HttpDefaults" testname="HTTP Request Defaults" enabled="true">
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+            <collectionProp name="Arguments.arguments"/>
+          </elementProp>
+          <stringProp name="HTTPSampler.domain"></stringProp>
+          <stringProp name="HTTPSampler.port"></stringProp>
+          <stringProp name="HTTPSampler.protocol"></stringProp>
+          <stringProp name="HTTPSampler.path">${baseUrl}</stringProp>
+          <stringProp name="HTTPSampler.concurrentPool">4</stringProp>
+          <stringProp name="HTTPSampler.connect_timeout"></stringProp>
+          <stringProp name="HTTPSampler.response_timeout"></stringProp>
+        </ConfigTestElement>
+        <hashTree/>
+        <HeaderManager guiclass="org.apache.jmeter.protocol.http.control.gui.HeaderPanel" testclass="org.apache.jmeter.protocol.http.control.HeaderManager" testname="Content-Type JSON" enabled="true">
+          <collectionProp name="HeaderManager.headers">
+            <elementProp name="" elementType="Header">
+              <stringProp name="Header.name">Content-Type</stringProp>
+              <stringProp name="Header.value">application/json</stringProp>
+            </elementProp>
+          </collectionProp>
+        </HeaderManager>
+        <hashTree/>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="匿名-类目列表" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/categories</stringProp>
+      <stringProp name="HTTPSampler.method">GET</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+    </HTTPSamplerProxy>
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="匿名-商品列表" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/products?page=1&amp;size=20</stringProp>
+      <stringProp name="HTTPSampler.method">GET</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+    </HTTPSamplerProxy>
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="匿名-搜索" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/search?keyword=手机&amp;page=1</stringProp>
+      <stringProp name="HTTPSampler.method">GET</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+    </HTTPSamplerProxy>
+        <hashTree/>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="注册卖家" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="" elementType="HTTPArgument">
+            <boolProp name="HTTPArgument.always_encode">false</boolProp>
+            <stringProp name="Argument.value">{"username":"s_${__threadNum}_${__counter(,)}_${__time(,)}","password":"${password}","nickname":"压测卖家"}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+            <boolProp name="HTTPArgument.use_equals">true</boolProp>
+            <stringProp name="Argument.name"></stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/auth/register</stringProp>
+      <stringProp name="HTTPSampler.method">POST</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+    </HTTPSamplerProxy>
+      <RegexExtractor guiclass="org.apache.jmeter.extractor.gui.RegexExtractorGui" testclass="org.apache.jmeter.extractor.RegexExtractor" testname="提取 sellerToken" enabled="true">
+        <stringProp name="RegexExtractor.useHeaders">false</stringProp>
+        <stringProp name="RegexExtractor.refname">sellerToken</stringProp>
+        <stringProp name="RegexExtractor.regex">"accessToken":"([^"]+)"</stringProp>
+        <stringProp name="RegexExtractor.template">$1$</stringProp>
+        <stringProp name="RegexExtractor.default"></stringProp>
+        <stringProp name="RegexExtractor.match_number">1</stringProp>
+      </RegexExtractor>
+      <ResponseAssertion guiclass="org.apache.jmeter.assertions.gui.ResponseAssertionGui" testclass="org.apache.jmeter.assertions.ResponseAssertion" testname="断言 注册卖家 200" enabled="true">
+        <collectionProp name="AsserionsStringHistory"/>
+        <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+        <intProp name="Assertion.test_type">8</intProp>
+        <stringProp name="Assertion.test_string">200</stringProp>
+      </ResponseAssertion>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="登录卖家" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="" elementType="HTTPArgument">
+            <boolProp name="HTTPArgument.always_encode">false</boolProp>
+            <stringProp name="Argument.value">{"account":"s_${__threadNum}_${__counter(,)}_${__time(,)}","password":"${password}"}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+            <boolProp name="HTTPArgument.use_equals">true</boolProp>
+            <stringProp name="Argument.name"></stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/auth/login</stringProp>
+      <stringProp name="HTTPSampler.method">POST</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+    </HTTPSamplerProxy>
+      <RegexExtractor guiclass="org.apache.jmeter.extractor.gui.RegexExtractorGui" testclass="org.apache.jmeter.extractor.RegexExtractor" testname="提取 sellerToken2" enabled="true">
+        <stringProp name="RegexExtractor.useHeaders">false</stringProp>
+        <stringProp name="RegexExtractor.refname">sellerToken</stringProp>
+        <stringProp name="RegexExtractor.regex">"accessToken":"([^"]+)"</stringProp>
+        <stringProp name="RegexExtractor.template">$1$</stringProp>
+        <stringProp name="RegexExtractor.default"></stringProp>
+        <stringProp name="RegexExtractor.match_number">1</stringProp>
+      </RegexExtractor>
+      <ResponseAssertion guiclass="org.apache.jmeter.assertions.gui.ResponseAssertionGui" testclass="org.apache.jmeter.assertions.ResponseAssertion" testname="断言 登录卖家 200" enabled="true">
+        <collectionProp name="AsserionsStringHistory"/>
+        <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+        <intProp name="Assertion.test_type">8</intProp>
+        <stringProp name="Assertion.test_string">200</stringProp>
+      </ResponseAssertion>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="发布商品" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="" elementType="HTTPArgument">
+            <boolProp name="HTTPArgument.always_encode">false</boolProp>
+            <stringProp name="Argument.value">{"title":"压测商品","categoryId":${catId},"conditionLevel":4,"price":99.0,"stock":100000,"description":"jmeter"}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+            <boolProp name="HTTPArgument.use_equals">true</boolProp>
+            <stringProp name="Argument.name"></stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/products</stringProp>
+      <stringProp name="HTTPSampler.method">POST</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+      <elementProp name="HTTPsampler.HeaderManager" elementType="HeaderManager" guiclass="org.apache.jmeter.protocol.http.control.gui.HeaderPanel" testclass="org.apache.jmeter.protocol.http.control.HeaderManager" testname="Auth Header" enabled="true">
+        <collectionProp name="HeaderManager.headers">
+          <elementProp name="" elementType="Header">
+            <stringProp name="Header.name">Authorization</stringProp>
+            <stringProp name="Header.value">Bearer ${sellerToken}</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+    </HTTPSamplerProxy>
+      <RegexExtractor guiclass="org.apache.jmeter.extractor.gui.RegexExtractorGui" testclass="org.apache.jmeter.extractor.RegexExtractor" testname="提取 productId" enabled="true">
+        <stringProp name="RegexExtractor.useHeaders">false</stringProp>
+        <stringProp name="RegexExtractor.refname">productId</stringProp>
+        <stringProp name="RegexExtractor.regex">"productId":(\d+)</stringProp>
+        <stringProp name="RegexExtractor.template">$1$</stringProp>
+        <stringProp name="RegexExtractor.default"></stringProp>
+        <stringProp name="RegexExtractor.match_number">1</stringProp>
+      </RegexExtractor>
+      <ResponseAssertion guiclass="org.apache.jmeter.assertions.gui.ResponseAssertionGui" testclass="org.apache.jmeter.assertions.ResponseAssertion" testname="断言 发布商品 200" enabled="true">
+        <collectionProp name="AsserionsStringHistory"/>
+        <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+        <intProp name="Assertion.test_type">8</intProp>
+        <stringProp name="Assertion.test_string">200</stringProp>
+      </ResponseAssertion>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="注册买家" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="" elementType="HTTPArgument">
+            <boolProp name="HTTPArgument.always_encode">false</boolProp>
+            <stringProp name="Argument.value">{"username":"b_${__threadNum}_${__counter(,)}_${__time(,)}","password":"${password}","nickname":"压测买家"}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+            <boolProp name="HTTPArgument.use_equals">true</boolProp>
+            <stringProp name="Argument.name"></stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/auth/register</stringProp>
+      <stringProp name="HTTPSampler.method">POST</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+    </HTTPSamplerProxy>
+      <RegexExtractor guiclass="org.apache.jmeter.extractor.gui.RegexExtractorGui" testclass="org.apache.jmeter.extractor.RegexExtractor" testname="提取 buyerToken" enabled="true">
+        <stringProp name="RegexExtractor.useHeaders">false</stringProp>
+        <stringProp name="RegexExtractor.refname">buyerToken</stringProp>
+        <stringProp name="RegexExtractor.regex">"accessToken":"([^"]+)"</stringProp>
+        <stringProp name="RegexExtractor.template">$1$</stringProp>
+        <stringProp name="RegexExtractor.default"></stringProp>
+        <stringProp name="RegexExtractor.match_number">1</stringProp>
+      </RegexExtractor>
+      <ResponseAssertion guiclass="org.apache.jmeter.assertions.gui.ResponseAssertionGui" testclass="org.apache.jmeter.assertions.ResponseAssertion" testname="断言 注册买家 200" enabled="true">
+        <collectionProp name="AsserionsStringHistory"/>
+        <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+        <intProp name="Assertion.test_type">8</intProp>
+        <stringProp name="Assertion.test_string">200</stringProp>
+      </ResponseAssertion>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="登录买家" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="" elementType="HTTPArgument">
+            <boolProp name="HTTPArgument.always_encode">false</boolProp>
+            <stringProp name="Argument.value">{"account":"b_${__threadNum}_${__counter(,)}_${__time(,)}","password":"${password}"}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+            <boolProp name="HTTPArgument.use_equals">true</boolProp>
+            <stringProp name="Argument.name"></stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/auth/login</stringProp>
+      <stringProp name="HTTPSampler.method">POST</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+    </HTTPSamplerProxy>
+      <RegexExtractor guiclass="org.apache.jmeter.extractor.gui.RegexExtractorGui" testclass="org.apache.jmeter.extractor.RegexExtractor" testname="提取 buyerToken2" enabled="true">
+        <stringProp name="RegexExtractor.useHeaders">false</stringProp>
+        <stringProp name="RegexExtractor.refname">buyerToken</stringProp>
+        <stringProp name="RegexExtractor.regex">"accessToken":"([^"]+)"</stringProp>
+        <stringProp name="RegexExtractor.template">$1$</stringProp>
+        <stringProp name="RegexExtractor.default"></stringProp>
+        <stringProp name="RegexExtractor.match_number">1</stringProp>
+      </RegexExtractor>
+      <ResponseAssertion guiclass="org.apache.jmeter.assertions.gui.ResponseAssertionGui" testclass="org.apache.jmeter.assertions.ResponseAssertion" testname="断言 登录买家 200" enabled="true">
+        <collectionProp name="AsserionsStringHistory"/>
+        <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+        <intProp name="Assertion.test_type">8</intProp>
+        <stringProp name="Assertion.test_string">200</stringProp>
+      </ResponseAssertion>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="建收货地址" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="" elementType="HTTPArgument">
+            <boolProp name="HTTPArgument.always_encode">false</boolProp>
+            <stringProp name="Argument.value">{"receiver":"张三","phone":"13800000000","province":"广东","city":"深圳","district":"南山","detail":"科技园1号","isDefault":1}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+            <boolProp name="HTTPArgument.use_equals">true</boolProp>
+            <stringProp name="Argument.name"></stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/users/addresses</stringProp>
+      <stringProp name="HTTPSampler.method">POST</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+      <elementProp name="HTTPsampler.HeaderManager" elementType="HeaderManager" guiclass="org.apache.jmeter.protocol.http.control.gui.HeaderPanel" testclass="org.apache.jmeter.protocol.http.control.HeaderManager" testname="Auth Header" enabled="true">
+        <collectionProp name="HeaderManager.headers">
+          <elementProp name="" elementType="Header">
+            <stringProp name="Header.name">Authorization</stringProp>
+            <stringProp name="Header.value">Bearer ${buyerToken}</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+    </HTTPSamplerProxy>
+      <RegexExtractor guiclass="org.apache.jmeter.extractor.gui.RegexExtractorGui" testclass="org.apache.jmeter.extractor.RegexExtractor" testname="提取 addrId" enabled="true">
+        <stringProp name="RegexExtractor.useHeaders">false</stringProp>
+        <stringProp name="RegexExtractor.refname">addrId</stringProp>
+        <stringProp name="RegexExtractor.regex">"addressId":(\d+)</stringProp>
+        <stringProp name="RegexExtractor.template">$1$</stringProp>
+        <stringProp name="RegexExtractor.default"></stringProp>
+        <stringProp name="RegexExtractor.match_number">1</stringProp>
+      </RegexExtractor>
+      <ResponseAssertion guiclass="org.apache.jmeter.assertions.gui.ResponseAssertionGui" testclass="org.apache.jmeter.assertions.ResponseAssertion" testname="断言 建地址 200" enabled="true">
+        <collectionProp name="AsserionsStringHistory"/>
+        <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+        <intProp name="Assertion.test_type">8</intProp>
+        <stringProp name="Assertion.test_string">200</stringProp>
+      </ResponseAssertion>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="下单" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="" elementType="HTTPArgument">
+            <boolProp name="HTTPArgument.always_encode">false</boolProp>
+            <stringProp name="Argument.value">{"addressId":${addrId},"productId":${productId},"quantity":1,"idempotencyKey":"lt_${__threadNum}_${__counter(,)}_${__time(,)}"}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+            <boolProp name="HTTPArgument.use_equals">true</boolProp>
+            <stringProp name="Argument.name"></stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/orders</stringProp>
+      <stringProp name="HTTPSampler.method">POST</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+      <elementProp name="HTTPsampler.HeaderManager" elementType="HeaderManager" guiclass="org.apache.jmeter.protocol.http.control.gui.HeaderPanel" testclass="org.apache.jmeter.protocol.http.control.HeaderManager" testname="Auth Header" enabled="true">
+        <collectionProp name="HeaderManager.headers">
+          <elementProp name="" elementType="Header">
+            <stringProp name="Header.name">Authorization</stringProp>
+            <stringProp name="Header.value">Bearer ${buyerToken}</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+    </HTTPSamplerProxy>
+      <RegexExtractor guiclass="org.apache.jmeter.extractor.gui.RegexExtractorGui" testclass="org.apache.jmeter.extractor.RegexExtractor" testname="提取 orderId" enabled="true">
+        <stringProp name="RegexExtractor.useHeaders">false</stringProp>
+        <stringProp name="RegexExtractor.refname">orderId</stringProp>
+        <stringProp name="RegexExtractor.regex">"orderId":(\d+)</stringProp>
+        <stringProp name="RegexExtractor.template">$1$</stringProp>
+        <stringProp name="RegexExtractor.default"></stringProp>
+        <stringProp name="RegexExtractor.match_number">1</stringProp>
+      </RegexExtractor>
+      <RegexExtractor guiclass="org.apache.jmeter.extractor.gui.RegexExtractorGui" testclass="org.apache.jmeter.extractor.RegexExtractor" testname="提取 paymentNo" enabled="true">
+        <stringProp name="RegexExtractor.useHeaders">false</stringProp>
+        <stringProp name="RegexExtractor.refname">paymentNo</stringProp>
+        <stringProp name="RegexExtractor.regex">"paymentNo":"([^"]+)"</stringProp>
+        <stringProp name="RegexExtractor.template">$1$</stringProp>
+        <stringProp name="RegexExtractor.default"></stringProp>
+        <stringProp name="RegexExtractor.match_number">1</stringProp>
+      </RegexExtractor>
+      <ResponseAssertion guiclass="org.apache.jmeter.assertions.gui.ResponseAssertionGui" testclass="org.apache.jmeter.assertions.ResponseAssertion" testname="断言 下单 200" enabled="true">
+        <collectionProp name="AsserionsStringHistory"/>
+        <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+        <intProp name="Assertion.test_type">8</intProp>
+        <stringProp name="Assertion.test_string">200</stringProp>
+      </ResponseAssertion>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="支付(sandbox)" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/payments/${paymentNo}/pay</stringProp>
+      <stringProp name="HTTPSampler.method">POST</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+      <elementProp name="HTTPsampler.HeaderManager" elementType="HeaderManager" guiclass="org.apache.jmeter.protocol.http.control.gui.HeaderPanel" testclass="org.apache.jmeter.protocol.http.control.HeaderManager" testname="Auth Header" enabled="true">
+        <collectionProp name="HeaderManager.headers">
+          <elementProp name="" elementType="Header">
+            <stringProp name="Header.name">Authorization</stringProp>
+            <stringProp name="Header.value">Bearer ${buyerToken}</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+    </HTTPSamplerProxy>
+      <ResponseAssertion guiclass="org.apache.jmeter.assertions.gui.ResponseAssertionGui" testclass="org.apache.jmeter.assertions.ResponseAssertion" testname="断言 支付 200" enabled="true">
+        <collectionProp name="AsserionsStringHistory"/>
+        <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+        <intProp name="Assertion.test_type">8</intProp>
+        <stringProp name="Assertion.test_string">200</stringProp>
+      </ResponseAssertion>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="卖家发货" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="" elementType="HTTPArgument">
+            <boolProp name="HTTPArgument.always_encode">false</boolProp>
+            <stringProp name="Argument.value">{"company":"顺丰","trackingNo":"SF${__time(,)"}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+            <boolProp name="HTTPArgument.use_equals">true</boolProp>
+            <stringProp name="Argument.name"></stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/orders/${orderId}/ship</stringProp>
+      <stringProp name="HTTPSampler.method">POST</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+      <elementProp name="HTTPsampler.HeaderManager" elementType="HeaderManager" guiclass="org.apache.jmeter.protocol.http.control.gui.HeaderPanel" testclass="org.apache.jmeter.protocol.http.control.HeaderManager" testname="Auth Header" enabled="true">
+        <collectionProp name="HeaderManager.headers">
+          <elementProp name="" elementType="Header">
+            <stringProp name="Header.name">Authorization</stringProp>
+            <stringProp name="Header.value">Bearer ${sellerToken}</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+    </HTTPSamplerProxy>
+      <ResponseAssertion guiclass="org.apache.jmeter.assertions.gui.ResponseAssertionGui" testclass="org.apache.jmeter.assertions.ResponseAssertion" testname="断言 发货 200" enabled="true">
+        <collectionProp name="AsserionsStringHistory"/>
+        <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+        <intProp name="Assertion.test_type">8</intProp>
+        <stringProp name="Assertion.test_string">200</stringProp>
+      </ResponseAssertion>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="确认收货" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/orders/${orderId}/confirm</stringProp>
+      <stringProp name="HTTPSampler.method">POST</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+      <elementProp name="HTTPsampler.HeaderManager" elementType="HeaderManager" guiclass="org.apache.jmeter.protocol.http.control.gui.HeaderPanel" testclass="org.apache.jmeter.protocol.http.control.HeaderManager" testname="Auth Header" enabled="true">
+        <collectionProp name="HeaderManager.headers">
+          <elementProp name="" elementType="Header">
+            <stringProp name="Header.name">Authorization</stringProp>
+            <stringProp name="Header.value">Bearer ${buyerToken}</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+    </HTTPSamplerProxy>
+      <ResponseAssertion guiclass="org.apache.jmeter.assertions.gui.ResponseAssertionGui" testclass="org.apache.jmeter.assertions.ResponseAssertion" testname="断言 确认收货 200" enabled="true">
+        <collectionProp name="AsserionsStringHistory"/>
+        <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+        <intProp name="Assertion.test_type">8</intProp>
+        <stringProp name="Assertion.test_string">200</stringProp>
+      </ResponseAssertion>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="评价" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="" elementType="HTTPArgument">
+            <boolProp name="HTTPArgument.always_encode">false</boolProp>
+            <stringProp name="Argument.value">{"rating":5,"content":"压测好评"}</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+            <boolProp name="HTTPArgument.use_equals">true</boolProp>
+            <stringProp name="Argument.name"></stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/orders/${orderId}/reviews</stringProp>
+      <stringProp name="HTTPSampler.method">POST</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+      <elementProp name="HTTPsampler.HeaderManager" elementType="HeaderManager" guiclass="org.apache.jmeter.protocol.http.control.gui.HeaderPanel" testclass="org.apache.jmeter.protocol.http.control.HeaderManager" testname="Auth Header" enabled="true">
+        <collectionProp name="HeaderManager.headers">
+          <elementProp name="" elementType="Header">
+            <stringProp name="Header.name">Authorization</stringProp>
+            <stringProp name="Header.value">Bearer ${buyerToken}</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+    </HTTPSamplerProxy>
+      <ResponseAssertion guiclass="org.apache.jmeter.assertions.gui.ResponseAssertionGui" testclass="org.apache.jmeter.assertions.ResponseAssertion" testname="断言 评价 200" enabled="true">
+        <collectionProp name="AsserionsStringHistory"/>
+        <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+        <intProp name="Assertion.test_type">8</intProp>
+        <stringProp name="Assertion.test_string">200</stringProp>
+      </ResponseAssertion>
+
+    <HTTPSamplerProxy guiclass="org.apache.jmeter.protocol.http.control.gui.HttpTestSampleGui" testclass="org.apache.jmeter.protocol.http.sampler.HTTPSamplerProxy" testname="站内信" enabled="true">
+      <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="org.apache.jmeter.protocol.http.control.gui.HTTPArgumentsPanel" testclass="org.apache.jmeter.config.Arguments" testname="用户参数" enabled="true">
+        <collectionProp name="Arguments.arguments"/>
+      </elementProp>
+      <stringProp name="HTTPSampler.domain"></stringProp>
+      <stringProp name="HTTPSampler.port"></stringProp>
+      <stringProp name="HTTPSampler.protocol"></stringProp>
+      <stringProp name="HTTPSampler.path">/api/v1/notifications</stringProp>
+      <stringProp name="HTTPSampler.method">GET</stringProp>
+      <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+      <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+      <boolProp name="HTTPSampler.postBodyRaw">false</boolProp>
+      <stringProp name="HTTPSampler.contentEncoding"></stringProp>
+      <elementProp name="HTTPsampler.HeaderManager" elementType="HeaderManager" guiclass="org.apache.jmeter.protocol.http.control.gui.HeaderPanel" testclass="org.apache.jmeter.protocol.http.control.HeaderManager" testname="Auth Header" enabled="true">
+        <collectionProp name="HeaderManager.headers">
+          <elementProp name="" elementType="Header">
+            <stringProp name="Header.name">Authorization</stringProp>
+            <stringProp name="Header.value">Bearer ${buyerToken}</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+    </HTTPSamplerProxy>
+      <ResponseAssertion guiclass="org.apache.jmeter.assertions.gui.ResponseAssertionGui" testclass="org.apache.jmeter.assertions.ResponseAssertion" testname="断言 站内信 200" enabled="true">
+        <collectionProp name="AsserionsStringHistory"/>
+        <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+        <intProp name="Assertion.test_type">8</intProp>
+        <stringProp name="Assertion.test_string">200</stringProp>
+      </ResponseAssertion>
+        <hashTree/>
+        <ResultCollector guiclass="org.apache.jmeter.visualizers.ViewResultsFullVisualizer" testclass="org.apache.jmeter.reporters.ResultCollector" testname="查看结果树" enabled="true">
+          <boolProp name="ResultCollector.error_logging">true</boolProp>
+          <objProp>
+            <name>saveConfig</name>
+            <value class="SampleSaveConfiguration">
+              <time>true</time><latency>true</latency><timestamp>true</timestamp>
+              <success>true</success><label>true</label><code>true</code><message>true</message>
+              <responseData>false</responseData><samplerData>false</samplerData>
+            </value>
+          </objProp>
+          <stringProp name="filename"></stringProp>
+        </ResultCollector>
+        <hashTree/>
+        <ResultCollector guiclass="org.apache.jmeter.visualizers.SummaryReport" testclass="org.apache.jmeter.reporters.ResultCollector" testname="汇总报告" enabled="true">
+          <boolProp name="ResultCollector.error_logging">true</boolProp>
+          <objProp>
+            <name>saveConfig</name>
+            <value class="SampleSaveConfiguration">
+              <time>true</time><latency>true</latency><timestamp>true</timestamp>
+              <success>true</success><label>true</label><code>true</code><message>true</message>
+            </value>
+          </objProp>
+          <stringProp name="filename"></stringProp>
+        </ResultCollector>
+        <hashTree/>
+      </hashTree>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>

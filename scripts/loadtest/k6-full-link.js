@@ -1,0 +1,207 @@
+// =============================================================================
+// 闲转 Retrade · 全链路压测 (k6)
+//
+// 覆盖 C2C 担保交易主链路：
+//   注册/登录 → 浏览(类目/商品/搜索) → 建地址 → 下单 → 支付(sandbox)
+//   → 卖家发货 → 买家确认收货(担保打款) → 评价 → 站内信
+//
+// 用法：
+//   k6 run scripts/loadtest/k6-full-link.js
+//   BASE_URL=http://localhost:8081 TEST_PASSWORD=Test@123456 k6 run ...
+//   k6 run -e BASE_URL=https://staging.xxx.com scripts/loadtest/k6-full-link.js
+//
+// 说明：
+//   - 支付走 SandboxGateway，POST .../pay 直接返回 PAID，不依赖外部渠道。
+//   - setup() 一次性造「共享数据」：1 个卖家 + 若干高库存商品 + 卖家令牌。
+//   - 每个 trade VU 自带唯一买家，避免订单/库存冲突。
+//   - 沙箱无 Docker/MySQL 时无法实跑，本脚本按真实端点编写，本机起服务后可直跑。
+// =============================================================================
+
+import http from 'k6/http';
+import { check, sleep, group } from 'k6';
+import { Counter, Rate } from 'k6/metrics';
+
+const BASE = __ENV.BASE_URL || 'http://localhost:8081';
+const PW = __ENV.TEST_PASSWORD || 'Test@123456';
+const PRODUCT_STOCK = parseInt(__ENV.PRODUCT_STOCK || '100000', 10);
+
+// ---- 自定义指标 ----
+const appErrors = new Rate('app_errors');           // 业务/HTTP 错误率
+const ordersPaid = new Counter('orders_paid');      // 成功支付订单数
+const ordersConfirmed = new Counter('orders_confirmed');
+
+// 从 RuoYi Result 包装中取字段：data.xxx 优先，否则顶层
+function dig(r, ...keys) {
+  let o = r.json();
+  const data = o && (o.data !== undefined ? o.data : o);
+  for (const k of keys) {
+    if (data && data[k] !== undefined && data[k] !== null) return data[k];
+  }
+  for (const k of keys) {
+    if (o && o[k] !== undefined && o[k] !== null) return o[k];
+  }
+  return undefined;
+}
+
+export const options = {
+  scenarios: {
+    // 浏览型流量：匿名/登录读，占大盘绝大多数，恒定到达率
+    browse: {
+      executor: 'constant-arrival-rate',
+      rate: 30,
+      timeUnit: '1s',
+      duration: '5m',
+      preAllocatedVUs: 20,
+      maxVUs: 60,
+      exec: 'browse',
+      gracefulStop: '10s',
+    },
+    // 交易型流量：完整下单→支付→发货→确认→评价，爬坡到达率
+    trade: {
+      executor: 'ramping-arrival-rate',
+      startRate: 1,
+      timeUnit: '1s',
+      preAllocatedVUs: 10,
+      maxVUs: 80,
+      stages: [
+        { target: 3, duration: '1m' },   // 预热
+        { target: 10, duration: '3m' },  // 爬坡到 10 单/秒
+        { target: 10, duration: '3m' },  //  plateau
+        { target: 0, duration: '30s' },  // 收尾
+      ],
+      exec: 'trade',
+      gracefulStop: '10s',
+    },
+  },
+  thresholds: {
+    http_req_duration: ['p(95)<800', 'p(99)<1500'],
+    http_req_failed: ['rate<0.01'],
+    app_errors: ['rate<0.02'],
+    checks: ['rate>0.95'],
+  },
+  // 在 CI / 无外网环境可关掉云输出
+  // ext: { loadimpact: { projectID: 0, name: 'retrade-full-link' } },
+};
+
+// ---- 一次性造数 ----
+export function setup() {
+  const seller = `lt_seller_${Date.now()}`;
+  const sReg = http.post(`${BASE}/api/v1/auth/register`, JSON.stringify({
+    username: seller, password: PW, nickname: '压测卖家',
+  }), { headers: { 'Content-Type': 'application/json' } });
+  const sellerToken = dig(sReg, 'accessToken');
+  if (!sellerToken) throw new Error(`setup: 卖家注册失败 ${sReg.body}`);
+
+  // 取一个叶子类目 id（结构含 children，取第一个 child id）
+  const catRes = http.get(`${BASE}/api/v1/categories`);
+  let catId;
+  try {
+    const cats = dig(catRes, 'data') || catRes.json();
+    const list = Array.isArray(cats) ? cats : (cats.data || cats.list || []);
+    outer: for (const c of list) {
+      if (Array.isArray(c.children) && c.children.length) { catId = c.children[0].id; break outer; }
+    }
+    if (!catId && list[0]) catId = list[0].id;
+  } catch (e) { /* 用兜底 */ }
+  catId = catId || 101;
+
+  // 发布 5 个高库存商品，供交易场景轮流下单
+  const productIds = [];
+  for (let i = 0; i < 5; i++) {
+    const pub = http.post(`${BASE}/api/v1/products`, JSON.stringify({
+      title: `压测商品-${i}`, categoryId: catId, conditionLevel: 4,
+      price: 99.0 + i, stock: PRODUCT_STOCK, description: 'k6 全链路压测',
+    }), { headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` } });
+    const pid = dig(pub, 'productId', 'id');
+    if (pid) productIds.push(pid);
+  }
+  if (!productIds.length) throw new Error('setup: 商品发布失败，无法继续');
+  console.log(`setup done: sellerToken=${sellerToken.slice(0, 8)}... products=${productIds.length} catId=${catId}`);
+  return { sellerToken, productIds, catId };
+}
+
+function authH(token) {
+  return { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+}
+
+// ======================= 浏览场景 =======================
+export function browse(data) {
+  const anon = { headers: { 'Accept': 'application/json' } };
+  group('browse:categories', () => {
+    const r = http.get(`${BASE}/api/v1/categories`, anon);
+    if (!check(r, { '类目列表 200': (x) => x.status === 200 })) appErrors.add(true);
+  });
+  group('browse:product-list', () => {
+    const r = http.get(`${BASE}/api/v1/products?page=1&size=20`, anon);
+    if (!check(r, { '商品列表 200': (x) => x.status === 200 })) appErrors.add(true);
+  });
+  // 随机抽一个商品详情
+  const pid = data.productIds[Math.floor(Math.random() * data.productIds.length)];
+  group('browse:product-detail', () => {
+    const r = http.get(`${BASE}/api/v1/products/${pid}`, anon);
+    check(r, { '商品详情 200': (x) => x.status === 200 }) || appErrors.add(true);
+  });
+  group('browse:search', () => {
+    const r = http.get(`${BASE}/api/v1/search?keyword=手机&page=1`, anon);
+    check(r, { '搜索 200': (x) => x.status === 200 }) || appErrors.add(true);
+  });
+  sleep(Math.random() * 1.5 + 0.5);
+}
+
+// ======================= 交易场景（完整主链路） =======================
+export function trade(data) {
+  const ts = Date.now();
+  const buyer = `lt_buyer_${ts}_${__VU}`;
+  // 1) 注册买家
+  const bReg = http.post(`${BASE}/api/v1/auth/register`, JSON.stringify({
+    username: buyer, password: PW, nickname: '压测买家',
+  }), { headers: { 'Content-Type': 'application/json' } });
+  const bTok = dig(bReg, 'accessToken');
+  if (!bTok) { appErrors.add(true); return; }
+  const H = authH(bTok);
+
+  // 2) 建收货地址
+  const addr = http.post(`${BASE}/api/v1/users/addresses`, JSON.stringify({
+    receiver: '张三', phone: '13800000000', province: '广东', city: '深圳',
+    district: '南山', detail: '科技园1号', isDefault: 1,
+  }), { headers: H });
+  const addrId = dig(addr, 'addressId', 'id');
+  if (!addrId) { appErrors.add(true); return; }
+
+  // 3) 下单
+  const pid = data.productIds[__VU % data.productIds.length];
+  const order = http.post(`${BASE}/api/v1/orders`, JSON.stringify({
+    addressId: addrId, productId: pid, quantity: 1, idempotencyKey: `lt_${ts}_${__VU}`,
+  }), { headers: H });
+  const oid = dig(order, 'orderId', 'id');
+  const pno = dig(order, 'paymentNo');
+  if (!oid || !pno) { appErrors.add(true); return; }
+
+  // 4) 支付 (sandbox 直接 PAID)
+  const pay = http.post(`${BASE}/api/v1/payments/${pno}/pay`, null, { headers: H });
+  const paidOk = check(pay, { '支付成功': (x) => x.status === 200 }) && (dig(pay, 'status') === 1 || dig(pay, 'status') === '1' || pay.json().code === 200 || pay.json().code === '200');
+  if (paidOk) ordersPaid.add(1); else appErrors.add(true);
+
+  // 5) 卖家发货
+  const ship = http.post(`${BASE}/api/v1/orders/${oid}/ship`, JSON.stringify({
+    company: '顺丰', trackingNo: `SF${ts}`,
+  }), { headers: authH(data.sellerToken) });
+  check(ship, { '发货成功': (x) => x.status === 200 }) || appErrors.add(true);
+
+  // 6) 买家确认收货（担保打款）
+  const conf = http.post(`${BASE}/api/v1/orders/${oid}/confirm`, null, { headers: H });
+  const confOk = check(conf, { '确认收货成功': (x) => x.status === 200 });
+  if (confOk) ordersConfirmed.add(1); else appErrors.add(true);
+
+  // 7) 评价
+  const rev = http.post(`${BASE}/api/v1/orders/${oid}/reviews`, JSON.stringify({
+    rating: 5, content: '压测好评',
+  }), { headers: H });
+  check(rev, { '评价提交': (x) => x.status === 200 }) || appErrors.add(true);
+
+  // 8) 站内信（验证通知链路）
+  const ntf = http.get(`${BASE}/api/v1/notifications`, { headers: H });
+  check(ntf, { '通知可读': (x) => x.status === 200 }) || appErrors.add(true);
+
+  sleep(Math.random() * 0.8 + 0.2);
+}
