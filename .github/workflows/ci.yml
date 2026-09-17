@@ -114,6 +114,24 @@ jobs:
           cat ruoyi-admin/target/surefire-reports/*.dumpstream 2>/dev/null || true
           cat ruoyi-admin/target/surefire-reports/*.dump 2>/dev/null || true
 
+          # 同时写进 Job Summary：直接展示在 run 页面顶部，无需展开任何 step 就能看到哪个用例挂了。
+          # 只放 surefire 摘要（*.txt 含 “Tests run: X, Failures: Y, Errors: Z” 与失败断言首行），
+          # 不放整份日志，避免超出 summary 体积限制。
+          {
+            echo "## 集成测试失败诊断（surefire 摘要）"
+            echo ""
+            echo '```text'
+            for f in ruoyi-admin/target/surefire-reports/*.txt; do
+              [ -f "$f" ] || continue
+              echo "----- $(basename "$f") -----"
+              cat "$f"
+            done
+            echo '```'
+            echo ""
+            echo "> 完整日志见上方各 step；失败用例的堆栈在 \`运行集成测试 (*FlowIT)\` step 内、"
+            echo "> \`[ERROR] Failed to execute goal\` 这行**之前**。"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
