@@ -9,12 +9,25 @@
 #      与 MySQL，缺任何一个都会 ApplicationContext 加载失败。脚本先自检再启动。
 #   3) 启动后自动 curl /v3/api-docs，确认 SpringDoc 真的扫描到了 C2C 接口。
 #
-# 用法（Git Bash / CMD 借 bash 均可）：
+# 用法：
+#   scripts\run-app.cmd                        # 【Windows 推荐】cmd/PowerShell 下的包装器
 #   bash scripts/run-app.sh                    # 默认 8081，先打包再启动
 #   bash scripts/run-app.sh 9090               # 指定端口
 #   bash scripts/run-app.sh --skip-deps        # 跳过依赖自检
 #   bash scripts/run-app.sh --no-build         # 跳过打包，直接跑已有 jar（改代码后别用）
 #   bash scripts/run-app.sh --verify-only      # 不启动，只校验已在运行的应用
+#
+# ⚠ Windows 上别直接在 cmd.exe 里敲 `bash scripts/run-app.sh`！
+#   cmd 中的 `bash` 很可能解析到 WSL 启动器
+#   (%LOCALAPPDATA%\Microsoft\WindowsApps\bash.exe)，若未启用
+#   “适用于 Linux 的 Windows 子系统”会直接报：
+#       Bash/Service/0x8007274c
+#   此时本脚本一行都不会执行（错误发生在脚本启动之前），极易被误判成脚本 bug。
+#   正确姿势二选一：
+#     1) 仓库根目录执行： scripts\run-app.cmd 8081      ← 包装器会自动定位 Git Bash
+#     2) 显式指定 Git Bash：
+#        "C:\Program Files\Git\bin\bash.exe" scripts/run-app.sh 8081
+#     3) 或者直接打开 Git Bash，再 `bash scripts/run-app.sh 8081`
 #
 # 停止：前台运行，Ctrl+C 即可。
 # =============================================================================

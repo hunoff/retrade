@@ -63,6 +63,19 @@ mysql -uroot -p123456 retrade --default-character-set=utf8mb4 < sql/quartz.sql
 bash scripts/run-app.sh
 ```
 
+> **Windows 用户注意**：不要在 `cmd.exe` 里直接敲 `bash scripts/run-app.sh`。
+> cmd 中的 `bash` 常解析到 WSL 启动器（`WindowsApps\bash.exe`），若未启用 WSL 会直接报
+> `Bash/Service/0x8007274c`，脚本根本不会执行。请改用下面任一方式：
+>
+> ```bat
+> scripts\run-app.cmd 8081
+> ```
+>
+> ```bash
+> # Git Bash 内执行，或显式指定 bash 路径
+> "C:\Program Files\Git\bin\bash.exe" scripts/run-app.sh 8081
+> ```
+
 启动后访问：
 
 - **Swagger UI**：`http://localhost:8081/swagger-ui.html`（C2C 接口文档，45 条 `/api/v1` 路径）

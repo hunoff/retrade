@@ -88,7 +88,31 @@ jobs:
           mysql -h 127.0.0.1 -uroot -p123456 --default-character-set=utf8mb4 retrade_test < sql/quartz.sql
 
       - name: Run integration tests (*FlowIT)
-        run: mvn -B -ntp -pl ruoyi-admin -am test -Dtest='*FlowIT' -Dsurefire.failIfNoSpecifiedTests=false
+        run: mvn -B -ntp -pl ruoyi-admin -am test -Dtest='*FlowIT' -Dsurefire.failIfNoSpecifiedTests=false -DtrimStackTrace=false
+
+      # 失败时把关键诊断直接打到 CI 日志，便于定位（无需下载 artifact）。
+      # 覆盖三类最常见的“本机绿 / CI 红”根因：
+      #   1) 上下文启动失败（Redis/MySQL 不通、Bean 创建失败）→ 看 surefire 报错与 Caused by
+      #   2) 全新库 Flyway 迁移失败 → 看 flyway_schema_history 是否停在某版本
+      #   3) 服务端环境差异（sql_mode / 表名大小写 / 时区 / 字符集）→ 看 MySQL 环境变量
+      - name: Dump diagnostics on failure
+        if: failure()
+        run: |
+          echo "===== MySQL server environment ====="
+          mysql -h 127.0.0.1 -uroot -p123456 -e "SELECT VERSION() AS mysql_version, @@sql_mode AS sql_mode, @@lower_case_table_names AS lctn, @@time_zone AS tz, @@character_set_server AS charset, @@collation_server AS collation;" 2>/dev/null || true
+          echo "===== flyway_schema_history ====="
+          mysql -h 127.0.0.1 -uroot -p123456 -e "SELECT installed_rank,version,description,success FROM retrade_test.flyway_schema_history;" 2>/dev/null || true
+          echo "===== retrade_test tables ====="
+          mysql -h 127.0.0.1 -uroot -p123456 -e "SHOW TABLES FROM retrade_test;" 2>/dev/null || true
+          echo "===== surefire summary (*.txt) ====="
+          cat ruoyi-admin/target/surefire-reports/*.txt 2>/dev/null || true
+          echo "===== surefire failure/error context ====="
+          grep -h -B 2 -A 40 -E "FAILURE|ERROR|Caused by" ruoyi-admin/target/surefire-reports/*.txt 2>/dev/null | head -400 || true
+          echo "===== surefire testcase results (*.xml) ====="
+          grep -h -o -E '<testcase name="[^"]*"|<(failure|error)[^>]*>' ruoyi-admin/target/surefire-reports/*.xml 2>/dev/null | head -80 || true
+          echo "===== surefire dumps ====="
+          cat ruoyi-admin/target/surefire-reports/*.dumpstream 2>/dev/null || true
+          cat ruoyi-admin/target/surefire-reports/*.dump 2>/dev/null || true
 
       - name: Upload test reports
         if: always()

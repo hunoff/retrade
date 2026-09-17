@@ -1,0 +1,23 @@
+# ============================================================================
+# 行尾规范（重要）
+#
+# 背景：Windows 上 core.autocrlf=true 且仓库无 .gitattributes 时，`*.sh` 在
+# 检出后会变成 CRLF。bash 遇到 CRLF 会报 `$'\r': command not found`，
+# 表现为「脚本明明存在却一行都跑不了」。故必须把 shell 脚本钉死为 LF。
+#
+# 注意：新增本文件后，只对**后续被 git 处理到的文件**生效；
+#      不要执行 `git add --renormalize .`（会造成全仓库无意义的大 diff）。
+# ============================================================================
+
+# POSIX shell 脚本 / 任何会被 bash 执行的文本 → 恒 LF
+*.sh     text eol=lf
+*.bash   text eol=lf
+
+# Windows 包装器 → 恒 CRLF（cmd.exe 对 LF-only 的 .cmd/.bat 容错差）
+*.cmd    text eol=crlf
+*.bat    text eol=crlf
+
+# 解析器对空白敏感 / 便于 diff → 恒 LF
+*.sql    text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
