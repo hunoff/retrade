@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
-    <!-- 日志存放路径 -->
-	<property name="log.path" value="/home/ruoyi/logs" />
+    <!-- 日志存放路径。
+         ⚠️ 不要硬编码绝对路径：原先固定为 /home/ruoyi/logs，
+            在 Windows 上会落到 C:\home\ruoyi\logs（能被创建，所以本机一直正常），
+            但在 Linux CI（GitHub runner 用户是 runner）无权在 /home 下建目录 →
+            Logback 报 "Failed to create parent directories for [/home/ruoyi/logs/...]"
+            → IllegalStateException: Logback configuration error detected
+            → Spring 上下文加载失败（Failed to load ApplicationContext）→ 集成测试全灭。
+         改为可由环境变量 RETRADE_LOG_DIR 覆盖；**默认值保持原样**，生产/本机行为不变。 -->
+	<property name="log.path" value="${RETRADE_LOG_DIR:-/home/ruoyi/logs}" />
     <!-- 日志输出格式 -->
 	<property name="log.pattern" value="%d{HH:mm:ss.SSS} [%thread] %-5level %logger{20} - [%method,%line] - %msg%n" />
 

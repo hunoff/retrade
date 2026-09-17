@@ -88,6 +88,11 @@ jobs:
           mysql -h 127.0.0.1 -uroot -p123456 --default-character-set=utf8mb4 retrade_test < sql/quartz.sql
 
       - name: Run integration tests (*FlowIT)
+        # logback.xml 的 log.path 现可由 RETRADE_LOG_DIR 覆盖（默认仍为 /home/ruoyi/logs）。
+        # GitHub runner 上 runner 用户无权在 /home 下建目录，会导致 Logback 配置失败、
+        # Spring 上下文加载失败、集成测试全灭；此处把日志目录指到 runner 保证可写的临时目录。
+        env:
+          RETRADE_LOG_DIR: ${{ runner.temp }}/retrade-logs
         run: mvn -B -ntp -pl ruoyi-admin -am test -Dtest='*FlowIT' -Dsurefire.failIfNoSpecifiedTests=false -DtrimStackTrace=false
 
       # 失败时把关键诊断直接打到 CI 日志，便于定位（无需下载 artifact）。
