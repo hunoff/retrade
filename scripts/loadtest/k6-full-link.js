@@ -43,32 +43,33 @@ function dig(r, ...keys) {
   return undefined;
 }
 
+// 快速自测模式：K6_QUICK=1 时大幅缩短时长与并发，仅用于先把脚本跑通
+const QUICK = __ENV.K6_QUICK === '1' || __ENV.K6_QUICK === 'true';
+const TRADE_STAGES = QUICK
+  ? [ { target: 2, duration: '20s' }, { target: 0, duration: '10s' } ]
+  : [ { target: 3, duration: '1m' }, { target: 10, duration: '3m' }, { target: 10, duration: '3m' }, { target: 0, duration: '30s' } ];
+
 export const options = {
   scenarios: {
     // 浏览型流量：匿名/登录读，占大盘绝大多数，恒定到达率
     browse: {
       executor: 'constant-arrival-rate',
-      rate: 30,
+      rate: QUICK ? 5 : 30,
       timeUnit: '1s',
-      duration: '5m',
-      preAllocatedVUs: 20,
-      maxVUs: 60,
+      duration: QUICK ? '30s' : '5m',
+      preAllocatedVUs: QUICK ? 5 : 20,
+      maxVUs: QUICK ? 10 : 60,
       exec: 'browse',
       gracefulStop: '10s',
     },
     // 交易型流量：完整下单→支付→发货→确认→评价，爬坡到达率
     trade: {
       executor: 'ramping-arrival-rate',
-      startRate: 1,
+      startRate: QUICK ? 0 : 1,
       timeUnit: '1s',
-      preAllocatedVUs: 10,
-      maxVUs: 80,
-      stages: [
-        { target: 3, duration: '1m' },   // 预热
-        { target: 10, duration: '3m' },  // 爬坡到 10 单/秒
-        { target: 10, duration: '3m' },  //  plateau
-        { target: 0, duration: '30s' },  // 收尾
-      ],
+      preAllocatedVUs: QUICK ? 5 : 10,
+      maxVUs: QUICK ? 20 : 80,
+      stages: TRADE_STAGES,
       exec: 'trade',
       gracefulStop: '10s',
     },

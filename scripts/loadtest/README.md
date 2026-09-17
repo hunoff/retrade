@@ -30,6 +30,9 @@ BASE_URL=https://staging.example.com TEST_PASSWORD=xxx bash scripts/loadtest/run
 
 # 不想用启动器，直接跑
 BASE_URL=http://localhost:8081 k6 run scripts/loadtest/k6-full-link.js
+
+# 快速自测（~40s，仅验证脚本能不能跑通，不要据此下压测结论）
+K6_QUICK=1 BASE_URL=http://localhost:8081 k6 run scripts/loadtest/k6-full-link.js
 ```
 
 ### 场景设计（`k6-full-link.js`）
