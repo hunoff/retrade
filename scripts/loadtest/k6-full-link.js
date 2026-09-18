@@ -43,6 +43,18 @@ function dig(r, ...keys) {
   return undefined;
 }
 
+// 后端 AuthServiceImpl 对 /register 按 clientIp 限流（RATE_LIMIT_MAX=10 / 1min）。
+// 压测从单台机器打向 dev 实例，所有请求 RemoteAddr 都是 127.0.0.1，不区分 IP 会把整批流量
+// 算进同一个桶 → 绝大多数注册被「请求过快」拦截，trade 场景集体早期返回。
+// 这里按「每个买家 = 一个独立客户端 IP」伪造 X-Forwarded-For（TEST-NET-3 文档段，不会冲突），
+// 让限流按真实多客户端分桶；注册量再大也不会撞桶。已用 k6 probe 验证：无 XFF 时 0/15 成功(全限流)，
+// 带唯一 XFF 时 15/15 成功。
+function clientIpOf(seed) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return `203.0.${(h >>> 8 & 0xff)}.${(h & 0xff)}`;
+}
+
 // 快速自测模式：K6_QUICK=1 时大幅缩短时长与并发，仅用于先把脚本跑通
 const QUICK = __ENV.K6_QUICK === '1' || __ENV.K6_QUICK === 'true';
 const TRADE_STAGES = QUICK
@@ -89,7 +101,7 @@ export function setup() {
   const seller = `lt_seller_${Date.now()}`;
   const sReg = http.post(`${BASE}/api/v1/auth/register`, JSON.stringify({
     username: seller, password: PW, nickname: '压测卖家',
-  }), { headers: { 'Content-Type': 'application/json' } });
+  }), { headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': clientIpOf(seller) } });
   const sellerToken = dig(sReg, 'accessToken');
   if (!sellerToken) throw new Error(`setup: 卖家注册失败 ${sReg.body}`);
 
@@ -156,10 +168,10 @@ export function browse(data) {
 export function trade(data) {
   const ts = Date.now();
   const buyer = `lt_buyer_${ts}_${__VU}`;
-  // 1) 注册买家
+  // 1) 注册买家（伪造独立客户端 IP，避免被按 127.0.0.1 共享限流桶拦截）
   const bReg = http.post(`${BASE}/api/v1/auth/register`, JSON.stringify({
     username: buyer, password: PW, nickname: '压测买家',
-  }), { headers: { 'Content-Type': 'application/json' } });
+  }), { headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': clientIpOf(buyer) } });
   const bTok = dig(bReg, 'accessToken');
   if (!bTok) { appErrors.add(true); return; }
   const H = authH(bTok);
