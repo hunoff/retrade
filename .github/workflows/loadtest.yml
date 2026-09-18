@@ -47,6 +47,10 @@ jobs:
   k6-full-link:
     name: k6 full-link load test
     runs-on: ubuntu-latest
+    # 绑定环境，才能读到「环境级」的 secret/variable（截图里建的环境名为 LOADTEST_BASE_URL，
+    # 内含环境变量 LOADTEST_BASE_URL + 环境 secret LOADTEST_PASSWORD）。
+    # 环境级的 secret/variable 只对声明了 environment 的 job 可见，不声明读不到。
+    environment: LOADTEST_BASE_URL
     steps:
       - uses: actions/checkout@v4
 
@@ -59,8 +63,8 @@ jobs:
           filename: scripts/loadtest/k6-full-link.js
           flags: --out json=loadtest-result.json
         env:
-          # 手动触发优先用 inputs；定时触发回退到仓库 Variables/Secrets（再回退到占位默认值）。
-          BASE_URL: ${{ github.event.inputs.base_url || vars.LOADTEST_BASE_URL || 'https://staging.example.com' }}
+          # 手动触发优先用 inputs；定时触发回退到环境/仓库级取值（变量或 secret 都行），最后才回退占位值。
+          BASE_URL: ${{ github.event.inputs.base_url || vars.LOADTEST_BASE_URL || secrets.LOADTEST_BASE_URL || 'https://staging.example.com' }}
           TEST_PASSWORD: ${{ github.event.inputs.test_password || secrets.LOADTEST_PASSWORD || 'Test@123456' }}
           K6_QUICK: ${{ github.event.inputs.quick || 'false' }}
 
