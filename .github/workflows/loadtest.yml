@@ -1,0 +1,73 @@
+name: Load Test (k6 full-link)
+
+# 全链路压测：对 staging/预发环境跑 k6，覆盖 C2C 担保交易主链路
+# （注册/登录 → 浏览 → 建地址 → 下单 → 支付(sandbox) → 发货 → 确认收货 → 评价 → 站内信）。
+#
+# 触发方式：
+#   - 手动：仓库 Actions 页 → 选本工作流 → "Run workflow"，填 base_url / quick。
+#   - 定时：每天 UTC 18:00（北京次日 02:00）自动跑一次全量。
+#
+# 前置条件：
+#   - 被测环境必须已部署且 BASE_URL 可达（本工作流不负责部署，只负责压测）。
+#   - 定时触发时，base_url / 密码从仓库 Variables/Secrets 读取，需在
+#     Settings → Secrets and variables → Actions 配置：
+#       LOADTEST_BASE_URL   （如 https://staging.example.com）
+#       LOADTEST_PASSWORD    （TEST_PASSWORD）
+#   - 阈值（p95<800ms / p99<1500ms / 失败率<1% / 业务错误率<2% / check>95%）不达标时
+#     k6 以非 0 退出，本步骤标红，等于一次回归告警。
+#
+# 本地等价验证（需本机已起服务 + 装 k6）：
+#   bash scripts/loadtest/run-k6.sh http://localhost:8081
+#   K6_QUICK=1 BASE_URL=http://localhost:8081 k6 run scripts/loadtest/k6-full-link.js
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "被测环境基址，如 https://staging.example.com"
+        required: true
+        default: "https://staging.example.com"
+      test_password:
+        description: "测试账号密码（TEST_PASSWORD）"
+        required: false
+        default: "Test@123456"
+      quick:
+        description: "快速自测模式 K6_QUICK=1（缩短时长/并发，仅验证逻辑）"
+        required: false
+        default: "false"
+  schedule:
+    # 每天 UTC 18:00（北京次日 02:00）全量跑一次
+    - cron: "0 18 * * *"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  k6-full-link:
+    name: k6 full-link load test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # grafana/k6-actions 是官方 Docker action，会把本 step 的 env 透传到 k6 进程，
+      # 脚本通过 __ENV.BASE_URL / __ENV.TEST_PASSWORD / __ENV.K6_QUICK 读取。
+      # 若改用「直接安装 k6 二进制」方案，把下面这步换成 apt/tarball 安装 + `k6 run` 即可，env 同样透传。
+      - name: Run k6 full-link
+        uses: grafana/k6-actions@v0
+        with:
+          filename: scripts/loadtest/k6-full-link.js
+          flags: --out json=loadtest-result.json
+        env:
+          # 手动触发优先用 inputs；定时触发回退到仓库 Variables/Secrets（再回退到占位默认值）。
+          BASE_URL: ${{ github.event.inputs.base_url || vars.LOADTEST_BASE_URL || 'https://staging.example.com' }}
+          TEST_PASSWORD: ${{ github.event.inputs.test_password || secrets.LOADTEST_PASSWORD || 'Test@123456' }}
+          K6_QUICK: ${{ github.event.inputs.quick || 'false' }}
+
+      - name: Upload k6 result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-result
+          path: loadtest-result.json
+          if-no-files-found: warn
