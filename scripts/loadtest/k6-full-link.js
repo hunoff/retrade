@@ -143,7 +143,10 @@ export function browse(data) {
     check(r, { '商品详情 200': (x) => x.status === 200 }) || appErrors.add(true);
   });
   group('browse:search', () => {
-    const r = http.get(`${BASE}/api/v1/search?keyword=手机&page=1`, anon);
+    // k6 默认不做 URL 编码，直接把未编码的中文塞进查询串会被 Tomcat 拒成 400；
+    // 这里显式 encodeURIComponent 后再拼路径（已用 k6 probe 验证 raw=400 / enc=200）。
+    const kw = encodeURIComponent('手机');
+    const r = http.get(`${BASE}/api/v1/search?keyword=${kw}&page=1`, anon);
     check(r, { '搜索 200': (x) => x.status === 200 }) || appErrors.add(true);
   });
   sleep(Math.random() * 1.5 + 0.5);
@@ -180,7 +183,10 @@ export function trade(data) {
 
   // 4) 支付 (sandbox 直接 PAID)
   const pay = http.post(`${BASE}/api/v1/payments/${pno}/pay`, null, { headers: H });
-  const paidOk = check(pay, { '支付成功': (x) => x.status === 200 }) && (dig(pay, 'status') === 1 || dig(pay, 'status') === '1' || pay.json().code === 200 || pay.json().code === '200');
+  // 支付成功后 payment.status=2(已支付)，见 PaymentServiceImpl.STATUS_PAID=2；
+  // Retrade 统一成功码为 code="A0000"（RuoYi Result 包装），不是数字 200。
+  const paidOk = check(pay, { '支付成功': (x) => x.status === 200 })
+    && (dig(pay, 'status') === 2 || dig(pay, 'status') === '2' || pay.json().code === 'A0000');
   if (paidOk) ordersPaid.add(1); else appErrors.add(true);
 
   // 5) 卖家发货
