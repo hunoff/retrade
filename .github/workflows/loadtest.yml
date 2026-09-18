@@ -1,22 +1,41 @@
 name: Load Test (k6 full-link)
 
+# ==============================================================================
 # 全链路压测：对 staging/预发环境跑 k6，覆盖 C2C 担保交易主链路
 # （注册/登录 → 浏览 → 建地址 → 下单 → 支付(sandbox) → 发货 → 确认收货 → 评价 → 站内信）。
+# ==============================================================================
+#
+# ┌─────────────────────────────────────────────────────────────────────────┐
+# │ ⚠️  base_url 必须是「公网可达」的地址                                       │
+# │   本工作流跑在 GitHub 云主机（ubuntu-latest），网络隔离，连不到你本机的     │
+# │   localhost:8081 / 127.0.0.1 / 内网 IP。填这些 → 连接失败（非代码 bug）。   │
+# │   只有本机 dev 实例时，请用「本地等价验证」那行在本机跑，别在 GitHub 上点。 │
+# └─────────────────────────────────────────────────────────────────────────┘
+#
+# ★★★ 快速自测模式（quick）—— 99% 的情况先跑这个 ★★★
+#   触发：Actions 页 → 本工作流 → "Run workflow"
+#   表单填法：
+#     base_url      = 公网可达的 staging 地址（没有就别在 GitHub 上跑，见上面 ⚠️）
+#     test_password = 留空（默认 Test@123456）
+#     quick         = true   ← 缩短时长/并发，只验证逻辑能否跑通，不会被压测阈值卡红
+#   作用：quick=true 时 K6_QUICK=1，脚本降低 VU 数与时长，用来确认「链路通、断言对」，
+#         而不是真压测。绿了（checks 100%、无 ✗ 阈值）再考虑去掉 quick 跑全量。
 #
 # 触发方式：
-#   - 手动：仓库 Actions 页 → 选本工作流 → "Run workflow"，填 base_url / quick。
-#   - 定时：每天 UTC 18:00（北京次日 02:00）自动跑一次全量。
+#   - 手动：仓库 Actions 页 → 选本工作流 → "Run workflow"，填 base_url / test_password / quick。
+#   - 定时：每天 UTC 18:00（北京次日 02:00）自动跑一次「全量」（quick 不生效）。
 #
 # 前置条件：
-#   - 被测环境必须已部署且 BASE_URL 可达（本工作流不负责部署，只负责压测）。
-#   - 定时触发时，base_url / 密码从仓库 Variables/Secrets 读取，需在
-#     Settings → Secrets and variables → Actions 配置：
-#       LOADTEST_BASE_URL   （如 https://staging.example.com）
+#   - 被测环境必须已部署且 BASE_URL 公网可达（本工作流不负责部署，只负责压测）。
+#   - 定时触发时，base_url / 密码从「环境级」Variables/Secrets 读取，需在
+#     Settings → Environments → LOADTEST_BASE_URL 里配置：
+#       LOADTEST_BASE_URL   （如 https://staging.example.com，务必换成真实公网地址）
 #       LOADTEST_PASSWORD    （TEST_PASSWORD）
+#     ⚠️ 环境级 secret/variable 只对声明了 environment: 的 job 可见（本文件已绑定）。
 #   - 阈值（p95<800ms / p99<1500ms / 失败率<1% / 业务错误率<2% / check>95%）不达标时
 #     k6 以非 0 退出，本步骤标红，等于一次回归告警。
 #
-# 本地等价验证（需本机已起服务 + 装 k6）：
+# 本地等价验证（需本机已起服务 + 装 k6，可 bypass 公网限制）：
 #   bash scripts/loadtest/run-k6.sh http://localhost:8081
 #   K6_QUICK=1 BASE_URL=http://localhost:8081 k6 run scripts/loadtest/k6-full-link.js
 
