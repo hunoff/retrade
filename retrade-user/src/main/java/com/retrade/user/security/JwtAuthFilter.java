@@ -53,7 +53,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
      * 商品列表/详情/推荐、某卖家在售 —— P0 契约 §4.1 / §4.2 / §4.8 / §4.9。
      */
     private static final List<Pattern> PUBLIC_GET_PATTERNS =
-            List.of("/api/v1/products",
+            List.of("/api/v1/search",
+                    "/api/v1/products",
                     "/api/v1/products/{id}",
                     "/api/v1/products/{id}/related",
                     "/api/v1/users/{sellerId}/products")
