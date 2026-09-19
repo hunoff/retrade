@@ -5,6 +5,7 @@ import 'nprogress/nprogress.css'
 import { getToken } from '@/utils/auth'
 import { isHttp, isPathMatch } from '@/utils/validate'
 import { isRelogin } from '@/utils/request'
+import { getC2cToken } from '@/utils/auth-c2c'
 import useUserStore from '@/store/modules/user'
 import useLockStore from '@/store/modules/lock'
 import useSettingsStore from '@/store/modules/settings'
@@ -12,26 +13,37 @@ import usePermissionStore from '@/store/modules/permission'
 
 NProgress.configure({ showSpinner: false })
 
-// 免登录白名单：RuoYi 后台登录/注册 + 闲转 C 端页面
-// 说明：C 端目前处于骨架占位阶段，全部放行以便直接预览；
-// 待 C2C 登录页接入（/api/v1/auth/login，闲转自有 JWT）后，
-// /publish、/orders、/messages 需改为校验闲转 accessToken，而不是 RuoYi 后台 token。
+// 免登录白名单：RuoYi 后台登录/注册 + 闲转 C 端公开页面
+// 说明：/publish、/orders、/messages 已改为「闲转 accessToken」受保护（见下方 C2C 守卫），
+// 不再走此白名单的免登录放行；其鉴权在 router.beforeEach 顶部单独拦截。
 const whiteList = [
   '/login',
   '/register',
   '/',
-  '/product/*',
-  '/publish',
-  '/orders',
-  '/messages'
+  '/product/*'
 ]
 
 const isWhiteList = (path) => {
   return whiteList.some(pattern => isPathMatch(pattern, path))
 }
 
+// 闲转 C 端需要登录的路由（与 RuoYi 后台 token 隔离，单独校验 C2c-Token）
+const c2cProtectedPaths = ['/publish', '/orders', '/messages']
+const isC2cProtected = (path) =>
+  c2cProtectedPaths.some(p => path === p || path.startsWith(p + '/'))
+
 router.beforeEach(async (to, from) => {
   NProgress.start()
+  // —— 闲转 C 端受保护路由：校验闲转 accessToken（与 RuoYi 后台 token 隔离）——
+  if (isC2cProtected(to.path)) {
+    if (!getC2cToken()) {
+      NProgress.done()
+      return { path: '/auth', query: { redirect: to.fullPath } }
+    }
+    to.meta.title && useSettingsStore().setTitle(to.meta.title)
+    return true
+  }
+  // —— 以下为原 RuoYi 后台逻辑 ——
   if (getToken()) {
     to.meta.title && useSettingsStore().setTitle(to.meta.title)
     const isLock = useLockStore().isLock

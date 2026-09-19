@@ -82,6 +82,14 @@ export const constantRoutes = [
     hidden: true
   },
   {
+    // 闲转 C 端登录 / 注册页（独立于 RuoYi 后台 /login）
+    path: '/auth',
+    name: 'ShopAuth',
+    component: () => import('@/views/shop/auth/index'),
+    hidden: true,
+    meta: { title: '登录 / 注册' }
+  },
+  {
     path: '/register',
     component: () => import('@/views/register'),
     hidden: true
