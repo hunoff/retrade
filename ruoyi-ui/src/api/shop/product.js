@@ -11,6 +11,18 @@ export function listCategories() {
   })
 }
 
+// 商品列表 + 筛选 + 排序（公开，仅返回已上架 status=2）
+// params: { page, size, categoryId?, keyword?, minPrice?, maxPrice?, conditionLevel?, sellerId?, sort? }
+// sort: newest(默认) / price_asc / price_desc / credit
+export function listProducts(params) {
+  return request({
+    url: '/api/v1/products',
+    method: 'get',
+    params,
+    headers: { isToken: false }
+  })
+}
+
 // 发布商品
 export function publishProduct(data) {
   return request({
