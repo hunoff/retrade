@@ -2,6 +2,7 @@ package com.retrade.trade.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import com.retrade.common.core.domain.PageVO;
 import com.retrade.common.core.domain.Result;
 import com.retrade.trade.dto.ApplyRefundRequest;
 import com.retrade.trade.dto.ApplyRefundResultVO;
@@ -9,10 +10,14 @@ import com.retrade.trade.dto.CancelOrderResultVO;
 import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
 import com.retrade.trade.dto.CreateOrderResultVO;
+import com.retrade.trade.dto.OrderListVO;
+import com.retrade.trade.dto.OrderQuery;
 import com.retrade.trade.dto.ShipRequest;
 import com.retrade.trade.dto.ShipResultVO;
 import com.retrade.trade.service.OrderService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,6 +36,13 @@ public class OrderController {
 
     public OrderController(OrderService orderService) {
         this.orderService = orderService;
+    }
+
+    /** 我的订单列表（买家/卖家，分页 + 状态/角色筛选，须登录） */
+    @GetMapping
+    public Result<PageVO<OrderListVO>> list(@AuthenticationPrincipal Long memberId,
+                                            @ModelAttribute OrderQuery query) {
+        return Result.success(orderService.myOrders(memberId, query));
     }
 
     @PostMapping

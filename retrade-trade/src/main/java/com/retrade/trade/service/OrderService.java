@@ -6,6 +6,8 @@ import com.retrade.trade.dto.CancelOrderResultVO;
 import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
 import com.retrade.trade.dto.CreateOrderResultVO;
+import com.retrade.trade.dto.OrderListVO;
+import com.retrade.trade.dto.OrderQuery;
 import com.retrade.trade.dto.ShipRequest;
 import com.retrade.trade.dto.ShipResultVO;
 
@@ -82,4 +84,13 @@ public interface OrderService {
      * @return 售后单号与申请后订单状态
      */
     ApplyRefundResultVO applyRefund(Long memberId, Long orderId, ApplyRefundRequest req);
+
+    /**
+     * 我的订单列表（买家/卖家均可，分页 + 状态/角色筛选）。
+     *
+     * @param memberId 当前登录用户 member.id
+     * @param query    分页/筛选条件
+     * @return 分页订单视图（含 order_item 快照与相对角色）
+     */
+    com.retrade.common.core.domain.PageVO<OrderListVO> myOrders(Long memberId, OrderQuery query);
 }

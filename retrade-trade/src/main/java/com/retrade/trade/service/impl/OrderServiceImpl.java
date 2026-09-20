@@ -13,6 +13,7 @@ import com.retrade.common.event.OrderCancelledEvent;
 import com.retrade.common.event.OrderConfirmedEvent;
 import com.retrade.common.event.OrderShippedEvent;
 import com.retrade.common.event.RetradeEventPublisher;
+import com.retrade.common.core.domain.PageVO;
 import com.retrade.common.order.OrderEvent;
 import com.retrade.common.order.OrderStateMachine;
 import com.retrade.common.order.OrderStatus;
@@ -27,6 +28,8 @@ import com.retrade.trade.dto.CancelOrderResultVO;
 import com.retrade.trade.dto.ConfirmReceiveResultVO;
 import com.retrade.trade.dto.CreateOrderRequest;
 import com.retrade.trade.dto.CreateOrderResultVO;
+import com.retrade.trade.dto.OrderListVO;
+import com.retrade.trade.dto.OrderQuery;
 import com.retrade.trade.dto.ShipRequest;
 import com.retrade.trade.dto.ShipResultVO;
 import com.retrade.trade.mapper.OrderItemMapper;
@@ -43,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
@@ -469,5 +473,18 @@ public class OrderServiceImpl implements OrderService {
         eventPublisher.publish(new AfterSaleCreatedEvent(this, afterNo, orderId,
                 order.getBuyerId(), order.getSellerId(), req.getType()));
         return new ApplyRefundResultVO(orderId, order.getOrderNo(), afterNo, target, refundAmount);
+    }
+
+    @Override
+    public PageVO<OrderListVO> myOrders(Long memberId, OrderQuery query) {
+        int page = query.getPage() <= 0 ? 1 : query.getPage();
+        int size = query.getSize() <= 0 ? 10 : query.getSize();
+        int offset = (page - 1) * size;
+        List<OrderListVO> list = orderMapper.selectMyOrders(memberId, query.getStatus(), query.getRole(), size, offset);
+        for (OrderListVO vo : list) {
+            vo.setRole(Objects.equals(vo.getBuyerId(), memberId) ? "buyer" : "seller");
+        }
+        long total = orderMapper.countMyOrders(memberId, query.getStatus(), query.getRole());
+        return new PageVO<>(list, total, page, size);
     }
 }

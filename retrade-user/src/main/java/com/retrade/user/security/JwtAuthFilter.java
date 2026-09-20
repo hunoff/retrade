@@ -50,13 +50,14 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     /**
      * 公开读接口（GET + 路径模式）。{@code {xxx}} 匹配单个路径段。
-     * 商品列表/详情/推荐、某卖家在售 —— P0 契约 §4.1 / §4.2 / §4.8 / §4.9。
+     * 商品列表/详情/推荐、某卖家在售、商品咨询列表 —— P0 契约 §4.1 / §4.2 / §4.8 / §4.9 / §4.6。
      */
     private static final List<Pattern> PUBLIC_GET_PATTERNS =
             List.of("/api/v1/search",
                     "/api/v1/products",
                     "/api/v1/products/{id}",
                     "/api/v1/products/{id}/related",
+                    "/api/v1/products/{id}/inquiries",
                     "/api/v1/users/{sellerId}/products")
                     .stream()
                     .map(JwtAuthFilter::compile)

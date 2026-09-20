@@ -43,3 +43,55 @@ export function uploadProductImages(id, files) {
     headers: { 'Content-Type': 'multipart/form-data' }
   })
 }
+
+// 商品详情（公开，累加浏览量）GET /api/v1/products/{id}
+export function getProduct(id) {
+  return request({
+    url: `/api/v1/products/${id}`,
+    method: 'get',
+    headers: { isToken: false }
+  })
+}
+
+// 同类推荐（公开）GET /api/v1/products/{id}/related
+export function getRelated(id) {
+  return request({
+    url: `/api/v1/products/${id}/related`,
+    method: 'get',
+    headers: { isToken: false }
+  })
+}
+
+// 商品咨询列表（公开）GET /api/v1/products/{productId}/inquiries
+export function listInquiries(productId) {
+  return request({
+    url: `/api/v1/products/${productId}/inquiries`,
+    method: 'get',
+    headers: { isToken: false }
+  })
+}
+
+// 收藏商品（登录，幂等）POST /api/v1/products/{id}/favorite
+export function favoriteProduct(id) {
+  return request({
+    url: `/api/v1/products/${id}/favorite`,
+    method: 'post'
+  })
+}
+
+// 取消收藏（登录，幂等）DELETE /api/v1/products/{id}/favorite
+export function unfavoriteProduct(id) {
+  return request({
+    url: `/api/v1/products/${id}/favorite`,
+    method: 'delete'
+  })
+}
+
+// 发布商品咨询（登录）POST /api/v1/products/{productId}/inquiries  body: { content, parentId? }
+export function postInquiry(productId, content, parentId) {
+  return request({
+    url: `/api/v1/products/${productId}/inquiries`,
+    method: 'post',
+    data: { content, parentId }
+  })
+}

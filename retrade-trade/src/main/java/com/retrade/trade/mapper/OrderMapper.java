@@ -1,6 +1,7 @@
 package com.retrade.trade.mapper;
 
 import com.retrade.trade.domain.Order;
+import com.retrade.trade.dto.OrderListVO;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
@@ -46,4 +47,39 @@ public interface OrderMapper {
     /** BR3：扫出已过期的待付款订单（status=0 且 expire_at < now） */
     @Select("SELECT * FROM orders WHERE status = 0 AND expire_at IS NOT NULL AND expire_at < NOW(3) AND deleted = 0")
     List<Order> selectExpiredPending();
+
+    /**
+     * 我的订单列表（买家或卖家）。聚合 order_item 快照，按下单时间倒序。
+     *
+     * <p>role 可选：buyer=仅买家 / seller=仅卖家 / 其余=全部（buyer_id 或 seller_id = memberId）。
+     * status 可选：非空时按状态筛选。依赖全局 mapUnderscoreToCamelCase，列别名直接映射 OrderListVO 驼峰属性。</p>
+     */
+    @Select("<script>SELECT o.id, o.order_no, o.buyer_id, o.seller_id, o.product_id, o.amount, o.status, o.created_at, "
+            + "oi.title AS item_title, oi.cover_image AS item_cover, oi.price AS item_price, oi.quantity AS item_quantity "
+            + "FROM orders o LEFT JOIN order_item oi ON oi.order_id = o.id AND oi.deleted = 0 "
+            + "WHERE o.deleted = 0 "
+            + "<choose>"
+            + "  <when test='role != null and role == \"buyer\"'>AND o.buyer_id = #{memberId} </when>"
+            + "  <when test='role != null and role == \"seller\"'>AND o.seller_id = #{memberId} </when>"
+            + "  <otherwise>AND (o.buyer_id = #{memberId} OR o.seller_id = #{memberId}) </otherwise>"
+            + "</choose>"
+            + "<if test='status != null'>AND o.status = #{status} </if>"
+            + "ORDER BY o.created_at DESC LIMIT #{limit} OFFSET #{offset}</script>")
+    List<OrderListVO> selectMyOrders(@Param("memberId") Long memberId,
+                                     @Param("status") Integer status,
+                                     @Param("role") String role,
+                                     @Param("limit") int limit,
+                                     @Param("offset") int offset);
+
+    /** 我的订单总数（与 {@link #selectMyOrders} 同筛选条件，用于分页）。 */
+    @Select("<script>SELECT COUNT(*) FROM orders o WHERE o.deleted = 0 "
+            + "<choose>"
+            + "  <when test='role != null and role == \"buyer\"'>AND o.buyer_id = #{memberId} </when>"
+            + "  <when test='role != null and role == \"seller\"'>AND o.seller_id = #{memberId} </when>"
+            + "  <otherwise>AND (o.buyer_id = #{memberId} OR o.seller_id = #{memberId}) </otherwise>"
+            + "</choose>"
+            + "<if test='status != null'>AND o.status = #{status} </if></script>")
+    long countMyOrders(@Param("memberId") Long memberId,
+                       @Param("status") Integer status,
+                       @Param("role") String role);
 }
