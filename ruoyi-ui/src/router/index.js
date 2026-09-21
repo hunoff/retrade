@@ -66,7 +66,9 @@ export const constantRoutes = [
       {
         path: 'profile',
         component: () => import('@/views/shop/profile/index'),
-        name: 'Profile',
+        // 注意：name 必须唯一。RuoYi 后台个人中心 /user/profile 已占用 name:'Profile'，
+        // Vue Router 4 遇重名会「后注册顶掉先注册」，导致本路由被移除、/profile 落到兜底 404。
+        name: 'ShopProfile',
         meta: { title: '我的主页' }
       }
     ]
