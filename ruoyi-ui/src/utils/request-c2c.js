@@ -31,6 +31,29 @@ service.interceptors.request.use(
   }
 )
 
+// 统一处理「未登录 / 令牌失效」：清理本地登录态并引导重新登录。
+// 后端 UNAUTHORIZED = A0002，HTTP 状态固定 401（见 ErrorCode.UNAUTHORIZED）。
+// 注意：HTTP 401 属于 axios 的 error 分支，不会进入下面的 success 分支，
+// 因此 success 分支(A0002) 与 error 分支(401) 都要调用本函数，避免用户卡在错误页。
+function handleUnauthorized(msg) {
+  removeC2cToken()
+  removeC2cUser()
+  const path = window.location.pathname
+  if (!path.startsWith('/auth')) {
+    ElMessageBox.confirm(msg || '登录状态已失效，请重新登录', '提示', {
+      confirmButtonText: '去登录',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+      .then(() => {
+        window.location.href =
+          '/auth?redirect=' +
+          encodeURIComponent(window.location.pathname + window.location.search)
+      })
+      .catch(() => {})
+  }
+}
+
 // response 拦截器：成功码固定为 A0000
 service.interceptors.response.use(
   res => {
@@ -44,24 +67,9 @@ service.interceptors.response.use(
 
     const msg = data.msg || '请求失败，请稍后重试'
 
-    // 未登录 / 令牌失效：清理本地登录态并引导重新登录
+    // 未登录 / 令牌失效（业务码 A0002）：清理登录态并引导重新登录
     if (code === 'A0002') {
-      removeC2cToken()
-      removeC2cUser()
-      const path = window.location.pathname
-      if (!path.startsWith('/auth')) {
-        ElMessageBox.confirm('登录状态已失效，请重新登录', '提示', {
-          confirmButtonText: '去登录',
-          cancelButtonText: '取消',
-          type: 'warning'
-        })
-          .then(() => {
-            window.location.href =
-              '/auth?redirect=' +
-              encodeURIComponent(window.location.pathname + window.location.search)
-          })
-          .catch(() => {})
-      }
+      handleUnauthorized(msg)
       return Promise.reject(new Error(msg))
     }
 
@@ -70,6 +78,13 @@ service.interceptors.response.use(
   },
   error => {
     console.log('err' + error)
+    // HTTP 401（令牌缺失 / 过期 / 无效）与后端 A0002 同义，直接引导重新登录，
+    // 不要再用通用 toast 提示「系统接口401异常」让用户卡在错误页。
+    if (error.response && error.response.status === 401) {
+      const body = error.response.data || {}
+      handleUnauthorized(body.msg || '登录状态已失效，请重新登录')
+      return Promise.reject(error)
+    }
     let { message } = error
     if (message === 'Network Error') {
       message = '后端接口连接异常'
