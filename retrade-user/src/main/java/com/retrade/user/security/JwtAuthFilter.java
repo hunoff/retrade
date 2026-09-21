@@ -135,7 +135,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return false;
     }
 
-    /** 把 {@code {var}} 占位符编译成单段正则；其余字符按字面量处理 */
+    /** 把 {@code {var}} 占位符编译成正则；数值型 ID（{id}/{sellerId}）严格匹配数字，
+     *  其余按单段字面量处理。这样 /api/v1/products/{id} 只匹配数字 ID，
+     *  不会误把字面子路径 /api/v1/products/mine（「我的商品」，必须登录）判成公开接口。 */
     private static Pattern compile(String pattern) {
         StringBuilder regex = new StringBuilder("^");
         int i = 0;
@@ -143,8 +145,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             char c = pattern.charAt(i);
             if (c == '{') {
                 int end = pattern.indexOf('}', i);
-                // 占位符整体替换为 [^/]+（匹配单个路径段）
-                regex.append("[^/]+");
+                String name = end < 0 ? "" : pattern.substring(i + 1, end);
+                // 数值型路径变量（商品/卖家 ID）必须匹配 \d+，避免 /products/mine 被误判为公开（安全漏洞：未登录可读「我的商品」）。
+                if ("id".equals(name) || "sellerId".equals(name)) {
+                    regex.append("\\d+");
+                } else {
+                    regex.append("[^/]+");
+                }
                 i = end < 0 ? pattern.length() : end + 1;
             } else {
                 regex.append(c);
