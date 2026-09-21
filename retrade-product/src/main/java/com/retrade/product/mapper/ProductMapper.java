@@ -120,6 +120,29 @@ public interface ProductMapper {
     long countByCondition(@Param("q") ProductQuery q);
 
     /**
+     * 卖家中心：本人全部商品（不限状态），可选 {@code status} 过滤，JOIN 卖家概要。
+     * 列表/详情读模型统一用 {@link ProductWithSeller}，便于 {@code toListVO} 复用。
+     */
+    @Select("<script>SELECT p.*, m.nickname AS seller_nickname, m.avatar AS seller_avatar, "
+            + "m.credit_score AS seller_credit_score "
+            + "FROM product p LEFT JOIN member m ON m.id = p.seller_id "
+            + "WHERE p.deleted = 0 AND p.seller_id = #{memberId} "
+            + "<if test='status != null'>AND p.status = #{status}</if>"
+            + "ORDER BY p.created_at DESC, p.id DESC "
+            + "LIMIT #{size} OFFSET #{offset}</script>")
+    List<ProductWithSeller> selectMyProducts(@Param("memberId") Long memberId,
+                                             @Param("status") Integer status,
+                                             @Param("offset") long offset,
+                                             @Param("size") int size);
+
+    /** 卖家中心：本人商品计数（与 {@link #selectMyProducts} 同过滤条件） */
+    @Select("<script>SELECT COUNT(1) FROM product p "
+            + "WHERE p.deleted = 0 AND p.seller_id = #{memberId} "
+            + "<if test='status != null'>AND p.status = #{status}</if>"
+            + "</script>")
+    long countMyProducts(@Param("memberId") Long memberId, @Param("status") Integer status);
+
+    /**
      * 搜索查询（M3 步骤3）：只查在售（status=2），筛选/排序同列表，信用排序用冗余列
      * {@code seller_credit_snapshot} 避免 JOIN 用户表（设计 §3.3）。
      */

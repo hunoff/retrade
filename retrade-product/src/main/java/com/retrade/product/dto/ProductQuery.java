@@ -42,6 +42,9 @@ public class ProductQuery implements Serializable {
     /** newest / price_asc / price_desc / credit */
     @Schema(description = "newest / price_asc / price_desc / credit")
     private String sort = "newest";
+    /** 状态筛选（仅卖家中心 /mine 使用；公开列表忽略）0草稿/1待审核/2上架/3下架/4售罄/5封禁 */
+    @Schema(description = "状态筛选（仅 /mine 使用）：0草稿/1待审核/2上架/3下架/4售罄/5封禁")
+    private Integer status;
 
     public Integer getPage() {
         return page;
@@ -113,5 +116,13 @@ public class ProductQuery implements Serializable {
 
     public void setSort(String sort) {
         this.sort = sort;
+    }
+
+    public Integer getStatus() {
+        return status;
+    }
+
+    public void setStatus(Integer status) {
+        this.status = status;
     }
 }

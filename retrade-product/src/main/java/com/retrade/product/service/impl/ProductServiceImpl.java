@@ -134,6 +134,15 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    public PageVO<ProductListVO> myProducts(Long memberId, ProductQuery query) {
+        ProductQuery q = normalizeQuery(query);
+        long total = productMapper.countMyProducts(memberId, q.getStatus());
+        long offset = (long) (q.getPage() - 1) * q.getSize();
+        List<ProductWithSeller> rows = productMapper.selectMyProducts(memberId, q.getStatus(), offset, q.getSize());
+        return new PageVO<>(rows.stream().map(this::toListVO).toList(), total, q.getPage(), q.getSize());
+    }
+
+    @Override
     public ProductDetailVO detail(Long id) {
         ProductWithSeller product = requireVisibleProduct(id);
         productMapper.incrViewCount(id);
@@ -251,6 +260,18 @@ public class ProductServiceImpl implements ProductService {
                     "当前状态（" + current.getDesc() + "）不可下架");
         }
         changeStatus(id, event);
+    }
+
+    @Override
+    public void relist(Long sellerId, Long id) {
+        Product product = requireOwnedProduct(sellerId, id);
+        ProductStatus current = ProductStatus.fromCode(product.getStatus());
+        if (current != ProductStatus.OFF_SHELF) {
+            throw new BizException(ErrorCode.BIZ_REJECTED,
+                    "仅已下架商品可重新上架，当前状态：" + current.getDesc());
+        }
+        // 已下架(3) --APPROVE--> 已上架(2)
+        changeStatus(id, ProductEvent.APPROVE);
     }
 
     // ===== 图片 =====

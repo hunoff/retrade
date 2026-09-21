@@ -45,6 +45,9 @@ public interface ProductService extends ProductApi {
     /** 公开列表：仅 status=2，支持筛选与排序 */
     PageVO<ProductListVO> list(ProductQuery query);
 
+    /** 卖家中心：本人全部商品（不限状态），支持 status 过滤与分页 */
+    PageVO<ProductListVO> myProducts(Long memberId, ProductQuery query);
+
     /** 公开详情：仅 status=2，并累加浏览量 */
     ProductDetailVO detail(Long id);
 
@@ -59,9 +62,15 @@ public interface ProductService extends ProductApi {
 
     /**
      * 下架商品（仅本人，已售罄不可下架）。
-     * 已上架走 OFF_SHELF(2→3)，待审核走 REJECT(1→3，视为卖家撤回)。
+     * 已上架走 OFF_SHELF(2→3)，待审核走 REJECT(1→3，视为卖家撤回）。
      */
     void offShelf(Long sellerId, Long id);
+
+    /**
+     * 重新上架（仅本人，仅当前为已下架(3) 允许）：经状态机 OFF_SHELF→APPROVE→ON_SALE(2)。
+     * 已售罄/封禁为终态或需审核，不允许直接上架。
+     */
+    void relist(Long sellerId, Long id);
 
     /**
      * 追加商品图片（仅本人，已售罄不可改图）。

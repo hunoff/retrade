@@ -8,6 +8,7 @@
         <router-link to="/publish" class="rt-nav__link">发布</router-link>
         <router-link to="/orders" class="rt-nav__link">订单</router-link>
         <router-link to="/messages" class="rt-nav__link">消息</router-link>
+        <router-link v-if="loggedIn" to="/profile" class="rt-nav__link">我的</router-link>
       </nav>
 
       <div class="rt-nav__actions">
@@ -19,6 +20,7 @@
             </span>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item command="profile">我的主页</el-dropdown-item>
                 <el-dropdown-item command="publish">发布商品</el-dropdown-item>
                 <el-dropdown-item command="orders">我的订单</el-dropdown-item>
                 <el-dropdown-item command="messages">我的消息</el-dropdown-item>
@@ -64,6 +66,8 @@ async function onCommand(cmd) {
     router.push('/')
   } else if (cmd === 'publish') {
     onPublish()
+  } else if (cmd === 'profile') {
+    router.push('/profile')
   } else {
     router.push('/' + cmd)
   }

@@ -95,3 +95,38 @@ export function postInquiry(productId, content, parentId) {
     data: { content, parentId }
   })
 }
+
+// 卖家中心：我发布的商品（登录）GET /api/v1/products/mine  params: { page, size, status? }
+// status: 0草稿/1待审核/2上架/3下架/4售罄/5封禁
+export function myProducts(params) {
+  return request({
+    url: '/api/v1/products/mine',
+    method: 'get',
+    params
+  })
+}
+
+// 编辑商品（仅本人）PUT /api/v1/products/{id}  data: ProductUpdateRequest（字段均可选）
+export function updateProduct(id, data) {
+  return request({
+    url: `/api/v1/products/${id}`,
+    method: 'put',
+    data
+  })
+}
+
+// 下架商品（仅本人）DELETE /api/v1/products/{id}
+export function offShelfProduct(id) {
+  return request({
+    url: `/api/v1/products/${id}`,
+    method: 'delete'
+  })
+}
+
+// 重新上架（仅本人，仅已下架）PATCH /api/v1/products/{id}/relist
+export function relistProduct(id) {
+  return request({
+    url: `/api/v1/products/${id}/relist`,
+    method: 'patch'
+  })
+}

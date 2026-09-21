@@ -104,6 +104,12 @@
         </div>
       </template>
     </section>
+
+    <!-- 右下角常驻发布入口 -->
+    <button class="rt-fab" type="button" @click="onFab" aria-label="发布商品">
+      <span class="rt-fab__plus">+</span>
+      <span class="rt-fab__text">发布</span>
+    </button>
   </div>
 </template>
 
@@ -112,8 +118,10 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
 import { listCategories, listProducts } from '@/api/shop/product'
+import useC2cUserStore from '@/store/modules/c2cUser'
 
 const router = useRouter()
+const c2cUser = useC2cUserStore()
 
 // ---- 类目 ----
 const categories = ref([])
@@ -220,6 +228,14 @@ function loadMore() {
 
 function goDetail(id) {
   router.push(`/product/${id}`)
+}
+
+function onFab() {
+  if (!c2cUser.token) {
+    router.push({ path: '/auth', query: { redirect: '/publish' } })
+    return
+  }
+  router.push('/publish')
 }
 
 onMounted(() => {
@@ -465,5 +481,46 @@ onMounted(() => {
 .rt-more {
   margin-top: var(--rt-space-5);
   text-align: center;
+}
+
+/* 右下角常驻发布入口 */
+.rt-fab {
+  position: fixed;
+  right: 24px;
+  bottom: 32px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: 50%;
+  background: var(--rt-color-primary);
+  color: var(--rt-text-inverse);
+  box-shadow: 0 8px 20px rgba(255, 80, 0, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+
+  &:hover {
+    transform: scale(1.06);
+  }
+
+  &__plus {
+    font-size: 24px;
+    line-height: 1;
+    font-weight: 500;
+  }
+
+  &__text {
+    font-size: 11px;
+    margin-top: 1px;
+  }
+
+  @media (max-width: 640px) {
+    right: 16px;
+    bottom: 20px;
+  }
 }
 </style>

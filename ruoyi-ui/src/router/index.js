@@ -62,6 +62,12 @@ export const constantRoutes = [
         component: () => import('@/views/shop/messages/index'),
         name: 'Messages',
         meta: { title: '消息' }
+      },
+      {
+        path: 'profile',
+        component: () => import('@/views/shop/profile/index'),
+        name: 'Profile',
+        meta: { title: '我的主页' }
       }
     ]
   },
