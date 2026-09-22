@@ -55,6 +55,7 @@ public interface OrderMapper {
      * status 可选：非空时按状态筛选。依赖全局 mapUnderscoreToCamelCase，列别名直接映射 OrderListVO 驼峰属性。</p>
      */
     @Select("<script>SELECT o.id, o.order_no, o.buyer_id, o.seller_id, o.product_id, o.amount, o.status, o.created_at, "
+            + "(SELECT p.payment_no FROM payment p WHERE p.order_id = o.id AND p.deleted = 0 LIMIT 1) AS payment_no, "
             + "oi.title AS item_title, oi.cover_image AS item_cover, oi.price AS item_price, oi.quantity AS item_quantity "
             + "FROM orders o LEFT JOIN order_item oi ON oi.order_id = o.id AND oi.deleted = 0 "
             + "WHERE o.deleted = 0 "

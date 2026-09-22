@@ -23,6 +23,8 @@ public class OrderListVO implements Serializable {
     private Long id;
     @Schema(description = "业务订单号")
     private String orderNo;
+    @Schema(description = "支付流水号（待付款态用于「去支付」）")
+    private String paymentNo;
     @Schema(description = "买家 member.id")
     private Long buyerId;
     @Schema(description = "卖家 member.id")
@@ -61,6 +63,14 @@ public class OrderListVO implements Serializable {
 
     public void setOrderNo(String orderNo) {
         this.orderNo = orderNo;
+    }
+
+    public String getPaymentNo() {
+        return paymentNo;
+    }
+
+    public void setPaymentNo(String paymentNo) {
+        this.paymentNo = paymentNo;
     }
 
     public Long getBuyerId() {

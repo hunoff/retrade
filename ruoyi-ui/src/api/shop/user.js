@@ -30,3 +30,21 @@ export function uploadAvatar(file) {
     headers: { 'Content-Type': 'multipart/form-data' }
   })
 }
+
+// 收货地址列表 GET /api/v1/users/addresses
+export function listAddresses() {
+  return request({
+    url: '/api/v1/users/addresses',
+    method: 'get'
+  })
+}
+
+// 新增收货地址 POST /api/v1/users/addresses
+// body: { receiver, phone, province, city, district, detail, isDefault? }
+export function createAddress(data) {
+  return request({
+    url: '/api/v1/users/addresses',
+    method: 'post',
+    data
+  })
+}

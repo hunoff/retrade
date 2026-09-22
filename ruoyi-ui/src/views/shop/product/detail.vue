@@ -61,6 +61,7 @@
           <p class="rt-info__desc">{{ product.description || '卖家很懒，没有写更多描述～' }}</p>
 
           <div class="rt-info__actions">
+            <el-button size="large" type="success" @click="openBuy">立即购买</el-button>
             <el-button
               size="large"
               :type="favored ? 'warning' : 'default'"
@@ -137,6 +138,61 @@
         </div>
       </section>
     </template>
+
+    <!-- 结算 / 立即购买弹窗 -->
+    <el-dialog v-model="buyVisible" title="确认订单" width="460px" :close-on-click-modal="false">
+      <div class="rt-buy">
+        <div class="rt-buy__product">
+          <img v-if="activeImage" :src="activeImage" class="rt-buy__cover" :alt="product.title" />
+          <div class="rt-buy__meta">
+            <div class="rt-buy__title">{{ product.title }}</div>
+            <div class="rt-buy__price">¥{{ formatPrice(product.price) }}</div>
+          </div>
+        </div>
+
+        <div class="rt-buy__block">
+          <div class="rt-buy__label">收货地址</div>
+          <template v-if="!showAddrForm">
+            <el-select v-model="selectedAddressId" placeholder="请选择收货地址" :loading="addressLoading" style="width:100%">
+              <el-option v-for="a in addresses" :key="a.id" :label="addrText(a)" :value="a.id" />
+            </el-select>
+            <div class="rt-buy__row">
+              <el-button link type="primary" @click="showAddrForm = true">+ 新增地址</el-button>
+              <span v-if="addresses.length === 0 && !addressLoading" class="rt-buy__hint">还没有收货地址，先新增一个</span>
+            </div>
+          </template>
+          <template v-else>
+            <el-input v-model="addrForm.receiver" placeholder="收货人" />
+            <el-input v-model="addrForm.phone" placeholder="手机号" />
+            <div class="rt-buy__grid3">
+              <el-input v-model="addrForm.province" placeholder="省" />
+              <el-input v-model="addrForm.city" placeholder="市" />
+              <el-input v-model="addrForm.district" placeholder="区/县" />
+            </div>
+            <el-input v-model="addrForm.detail" placeholder="详细地址" />
+            <div class="rt-buy__row">
+              <el-button size="small" @click="showAddrForm = false">取消</el-button>
+              <el-button size="small" type="primary" :loading="addressSaving" @click="saveAddressAndUse">保存并使用</el-button>
+            </div>
+          </template>
+        </div>
+
+        <div class="rt-buy__block rt-buy__qty">
+          <span class="rt-buy__label">购买数量</span>
+          <el-input-number v-model="quantity" :min="1" :max="maxQty" />
+          <span class="rt-buy__stock">库存 {{ product.stock != null ? product.stock : '—' }} 件</span>
+        </div>
+
+        <div class="rt-buy__total">
+          <span>合计</span><b>¥{{ buyTotal }}</b>
+        </div>
+        <div class="rt-buy__note">当前为沙箱环境，提交订单后请在「我的订单」点击「去支付」完成担保托管，卖家发货后你可在「我的订单」确认收货。</div>
+      </div>
+      <template #footer>
+        <el-button @click="buyVisible = false">取消</el-button>
+        <el-button type="success" :loading="buying" @click="submitBuy">提交订单并支付</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -155,6 +211,9 @@ import {
   unfavoriteProduct
 } from '@/api/shop/product'
 import { startConversation } from '@/api/shop/message'
+import { listAddresses, createAddress } from '@/api/shop/user'
+import { createOrder } from '@/api/shop/order'
+import { getC2cToken } from '@/utils/auth-c2c'
 
 const route = useRoute()
 const router = useRouter()
@@ -303,6 +362,113 @@ function goDetail(id) {
 }
 function goHome() {
   router.push('/')
+}
+
+/* ---- 立即购买 / 结算 ---- */
+const buyVisible = ref(false)
+const addresses = ref([])
+const addressLoading = ref(false)
+const addressSaving = ref(false)
+const selectedAddressId = ref(null)
+const showAddrForm = ref(false)
+const addrForm = ref({ receiver: '', phone: '', province: '', city: '', district: '', detail: '', isDefault: 0 })
+const quantity = ref(1)
+const buying = ref(false)
+
+const maxQty = computed(() => Math.max(1, Number(product.value.stock) || 1))
+const buyTotal = computed(() => {
+  const p = Number(product.value.price || 0)
+  return (p * quantity.value).toFixed(2)
+})
+
+function addrText(a) {
+  if (!a) return ''
+  const def = a.isDefault === 1 ? '（默认）' : ''
+  return `${a.receiver} ${a.phone} ${a.province}${a.city}${a.district}${a.detail}${def}`
+}
+
+function openBuy() {
+  const token = getC2cToken()
+  if (!token) {
+    ElMessage.warning('请先登录后再购买')
+    window.location.href = '/auth?redirect=' + encodeURIComponent(window.location.pathname + window.location.search)
+    return
+  }
+  quantity.value = 1
+  selectedAddressId.value = null
+  showAddrForm.value = false
+  addrForm.value = { receiver: '', phone: '', province: '', city: '', district: '', detail: '', isDefault: 0 }
+  buyVisible.value = true
+  loadAddresses()
+}
+
+async function loadAddresses() {
+  addressLoading.value = true
+  try {
+    const res = await listAddresses()
+    addresses.value = (res && res.data) || []
+    const def = addresses.value.find(a => a.isDefault === 1) || addresses.value[0]
+    selectedAddressId.value = def ? def.id : null
+  } catch (e) {
+    addresses.value = []
+  } finally {
+    addressLoading.value = false
+  }
+}
+
+async function saveAddressAndUse() {
+  const f = addrForm.value
+  if (!f.receiver.trim() || !f.phone.trim() || !f.province.trim() || !f.city.trim() || !f.district.trim() || !f.detail.trim()) {
+    ElMessage.warning('请填写完整的收货信息')
+    return
+  }
+  addressSaving.value = true
+  try {
+    const res = await createAddress({ ...f })
+    const addr = (res && res.data) || {}
+    if (addr.id) {
+      await loadAddresses()
+      selectedAddressId.value = addr.id
+      showAddrForm.value = false
+      ElMessage.success('地址已保存')
+    }
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    addressSaving.value = false
+  }
+}
+
+async function submitBuy() {
+  const productId = product.value.id
+  if (!productId) return
+  if (!selectedAddressId.value) {
+    ElMessage.warning('请选择或新增收货地址')
+    return
+  }
+  if (quantity.value < 1) {
+    ElMessage.warning('购买数量至少为 1')
+    return
+  }
+  buying.value = true
+  try {
+    const idem = (window.crypto && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : ('idem-' + Date.now() + '-' + Math.floor(Math.random() * 1e6))
+    await createOrder({
+      productId,
+      quantity: quantity.value,
+      addressId: selectedAddressId.value,
+      idempotencyKey: idem
+    })
+    ElMessage.success('订单已提交，请在「我的订单」完成支付')
+    buyVisible.value = false
+    router.push('/orders')
+  } catch (e) {
+    // 拦截器已提示业务错误
+  } finally {
+    buying.value = false
+  }
 }
 
 watch(() => route.params.id, () => {
@@ -693,6 +859,109 @@ onMounted(loadDetail)
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 结算弹窗 */
+.rt-buy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rt-space-4);
+
+  &__product {
+    display: flex;
+    align-items: center;
+    gap: var(--rt-space-3);
+    padding: var(--rt-space-3);
+    background: var(--rt-bg-surface-muted);
+    border-radius: var(--rt-radius-md);
+  }
+
+  &__cover {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--rt-radius-sm);
+    object-fit: cover;
+    background: var(--rt-bg-surface);
+    flex: 0 0 auto;
+  }
+
+  &__title {
+    font-size: var(--rt-font-size-md);
+    color: var(--rt-text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__price {
+    margin-top: 4px;
+    font-size: var(--rt-font-size-lg);
+    font-weight: 700;
+    color: var(--rt-color-primary);
+  }
+
+  &__block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--rt-space-2);
+  }
+
+  &__label {
+    font-size: var(--rt-font-size-sm);
+    color: var(--rt-text-secondary);
+    font-weight: 500;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: var(--rt-space-2);
+  }
+
+  &__grid3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--rt-space-2);
+  }
+
+  &__hint {
+    font-size: var(--rt-font-size-xs);
+    color: var(--rt-text-tertiary);
+  }
+
+  &__qty {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--rt-space-3);
+  }
+
+  &__stock {
+    font-size: var(--rt-font-size-xs);
+    color: var(--rt-text-tertiary);
+  }
+
+  &__total {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: var(--rt-space-2);
+    font-size: var(--rt-font-size-sm);
+    color: var(--rt-text-secondary);
+
+    b {
+      font-size: var(--rt-font-size-xl);
+      color: var(--rt-color-primary);
+    }
+  }
+
+  &__note {
+    font-size: var(--rt-font-size-xs);
+    line-height: 1.6;
+    color: var(--rt-text-tertiary);
+    background: var(--rt-bg-surface-muted);
+    border-radius: var(--rt-radius-sm);
+    padding: var(--rt-space-2) var(--rt-space-3);
+  }
 }
 
 @media (max-width: 860px) {

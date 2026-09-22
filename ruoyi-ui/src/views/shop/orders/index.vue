@@ -55,6 +55,12 @@
               <!-- 买家：待付款 -->
               <el-button
                 v-if="o.role === 'buyer' && o.status === 0"
+                size="small" type="primary"
+                :loading="paying === o.id"
+                @click="onPay(o)"
+              >去支付</el-button>
+              <el-button
+                v-if="o.role === 'buyer' && o.status === 0"
                 size="small" type="danger" plain
                 :loading="acting === o.id"
                 @click="onCancel(o)"
@@ -108,6 +114,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import EmptyState from '@/components/EmptyState.vue'
 import { listMyOrders, cancelOrder, confirmReceive, shipOrder } from '@/api/shop/order'
+import { payOrder } from '@/api/shop/payment'
 
 const router = useRouter()
 
@@ -129,6 +136,7 @@ const page = ref(1)
 const loading = ref(false)
 const loadError = ref(false)
 const acting = ref(null) // 正在操作的订单 id
+const paying = ref(null) // 正在支付的订单 id
 
 const hasMore = computed(() => orders.value.length < total.value)
 const emptyDesc = computed(() => {
@@ -225,6 +233,23 @@ async function onCancel(o) {
     // 拦截器已提示
   } finally {
     acting.value = null
+  }
+}
+
+async function onPay(o) {
+  if (!o.paymentNo) {
+    ElMessage.warning('找不到支付单号，请刷新后重试')
+    return
+  }
+  paying.value = o.id
+  try {
+    await payOrder(o.paymentNo)
+    ElMessage.success('支付成功，已通知卖家发货')
+    loadOrders(true)
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    paying.value = null
   }
 }
 
