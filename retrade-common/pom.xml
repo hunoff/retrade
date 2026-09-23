@@ -24,6 +24,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
+        <!-- JDBC：事务发件箱 outbox_event 持久化（复用应用 DataSource，与业务同事务；比引入 mybatis 注解更轻） -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-jdbc</artifactId>
+        </dependency>
         <!-- Spring 上下文：@Component 等 -->
         <dependency>
             <groupId>org.springframework</groupId>
@@ -52,6 +57,12 @@
             <groupId>org.aspectj</groupId>
             <artifactId>aspectjweaver</artifactId>
             <version>1.9.25.1</version>
+        </dependency>
+        <!-- 消息代理（RabbitMQ）：事务发件箱中继投递用；默认 retrade.event.broker-enabled=false（进程内），
+             接入 RabbitMQ 后置 true 即启用跨实例可靠事件消费（docker-compose 已含 retrade-rabbitmq） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
         </dependency>
         <!-- 测试：JUnit5 + Mockito（M5 步骤1 引入） -->
         <dependency>
