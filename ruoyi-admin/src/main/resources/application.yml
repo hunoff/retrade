@@ -164,5 +164,5 @@ retrade:
   # true=经事务发件箱投递 RabbitMQ（retrade.events 主题交换机），需 docker-compose 的 retrade-rabbitmq 已启动。
   # 开启后 EventConsumer 自动注册 @RabbitListener 跨实例消费，事件仍「恰好一次处理」（processed_event 去重）。
   event:
-    broker-enabled: false
+    broker-enabled: true
 

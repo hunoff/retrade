@@ -17,6 +17,7 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -141,7 +142,11 @@ public class EventConsumer {
             key = "#",
             value = @Queue(name = "retrade.notify", durable = "true")))
     @ConditionalOnProperty(name = "retrade.event.broker-enabled", havingValue = "true")
+    @Transactional
     public void onBrokerMessage(String payloadJson) {
+        // broker 模式：事件已由发件箱中继可靠投递到 RabbitMQ，此处消费并进程内重放。
+        // 必须处于事务中（@Transactional），否则下方 @TransactionalEventListener(AFTER_COMMIT)
+        // 处理器在无活动事务时不会被触发（事件被丢弃），通知将永远无法生成。
         eventPublisher.publishEvent(EventSerializer.fromJson(payloadJson));
     }
 }
