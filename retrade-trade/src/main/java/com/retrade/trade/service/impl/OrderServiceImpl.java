@@ -208,8 +208,9 @@ public class OrderServiceImpl implements OrderService {
         // 8. 建支付单（channel=sandbox）
         String paymentNo = paymentApi.createPayment(order.getId(), orderNo, memberId, amount);
 
-        // 9. 释放 Redis 预占（DB 库存已是真实占用）
-        stockLockManager.unlock(req.getProductId(), orderNo);
+        // 9. 订单成功：仅清理本单的 Redis 占用标记（库存已由 DB 条件扣减真实占用，
+        //    闸门 STOCK_KEY 保持扣减后的值以反映真实可用库存；若误用 unlock 会把库存加回导致闸门漂移）
+        stockLockManager.releaseLock(req.getProductId(), orderNo);
 
         // 10. 标记幂等键为已完成
         redisTemplate.opsForValue().set(idemKey, orderNo, IDEM_TTL_SECONDS, TimeUnit.SECONDS);

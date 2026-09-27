@@ -93,6 +93,9 @@ public class StockLockManager {
     /**
      * 释放库存（取消 / 超时 / 退款时调用）。
      *
+     * <p>对应「占用被取消」语义：把预占的库存加回闸门（{@code incrby STOCK_KEY}），
+     * 并删除占用标记。仅当库存确实要归还时使用（下单失败回滚、取消、超时、退款）。</p>
+     *
      * @return true=释放成功
      */
     public boolean unlock(Long skuId, String orderId) {
@@ -100,5 +103,19 @@ public class StockLockManager {
         String lockKey = String.format(LOCK_KEY, skuId, orderId);
         Long r = redisTemplate.execute(RELEASE_LUA, List.of(stockKey, lockKey));
         return Long.valueOf(1).equals(r);
+    }
+
+    /**
+     * 仅清理占用标记（下单成功、库存已真实扣减后调用）。
+     *
+     * <p>与 {@link #unlock} 的区别：本方法<b>不</b>把库存加回闸门（库存已通过 DB 条件扣减真实占用，
+     * 闸门 {@code STOCK_KEY} 应保持扣减后的值以反映真实可用库存），只删除本订单的占用标记
+     * {@code LOCK_KEY}（其 TTL 也会在窗口结束后自动过期）。这样多次成功下单后 Redis 闸门不会越漂越高。</p>
+     *
+     * @return true=占用标记存在并已删除
+     */
+    public boolean releaseLock(Long skuId, String orderId) {
+        String lockKey = String.format(LOCK_KEY, skuId, orderId);
+        return Boolean.TRUE.equals(redisTemplate.delete(lockKey));
     }
 }
