@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
  * 这里只装配本模块自己的业务开关。</p>
  */
 @Configuration
-@EnableConfigurationProperties(ProductProperties.class)
+@EnableConfigurationProperties({ProductProperties.class, ProductCacheProperties.class})
 public class RetradeProductConfig
 {
 }

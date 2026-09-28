@@ -165,4 +165,18 @@ retrade:
   # 本地开发已在 application-dev.yml 置 true（dev 环境有 RabbitMQ）；此处保持 false，避免 CI/测试环境因无 MQ 启动失败。
   event:
     broker-enabled: false
+  # 商品读链路缓存（企业级优化）：cache-aside + 防穿透/击穿/雪崩；test profile 走 Noop 直通，无需改 application-test.yml
+  cache:
+    product:
+      detail-enabled: true
+      detail-ttl-seconds: 300
+      detail-jitter-seconds: 60
+      null-ttl-seconds: 60
+      lock-lease-seconds: 5
+      list-enabled: true
+      list-ttl-seconds: 60
+      list-jitter-seconds: 15
+      related-enabled: true
+      related-ttl-seconds: 300
+      related-jitter-seconds: 60
 

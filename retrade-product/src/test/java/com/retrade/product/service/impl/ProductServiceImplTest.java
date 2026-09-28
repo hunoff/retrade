@@ -8,6 +8,7 @@ import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
 import com.retrade.common.stock.StockLockManager;
 import com.retrade.common.storage.FileStorageService;
+import com.retrade.product.cache.NoopProductReadCache;
 import com.retrade.product.config.ProductProperties;
 import com.retrade.product.domain.Category;
 import com.retrade.product.domain.Product;
@@ -86,7 +87,7 @@ class ProductServiceImplTest {
         properties.setRelatedLimit(6);
         service = new ProductServiceImpl(productMapper, auditLogMapper, productImageService,
                 categoryService, categoryMapper, productFavoriteService, fileStorageService,
-                properties, stockLockManager);
+                properties, stockLockManager, new NoopProductReadCache());
     }
 
     // ===== 基础 CRUD =====
@@ -167,7 +168,11 @@ class ProductServiceImplTest {
         row.setViewCount(10);
         when(productMapper.selectWithSellerById(2L)).thenReturn(row);
         when(productMapper.selectById(2L)).thenReturn(row);
-        when(productMapper.incrViewCount(2L)).thenReturn(1);
+        // incrViewCount 先提交，requireVisibleProduct 再读应拿到 +1 后的值（模拟真实 DB 行为）
+        when(productMapper.incrViewCount(2L)).thenAnswer(inv -> {
+            row.setViewCount(row.getViewCount() == null ? 1 : row.getViewCount() + 1);
+            return 1;
+        });
         when(productImageService.listUrls(2L)).thenReturn(List.of());
         Category cat = category(20L, 0L, "数码");
         when(categoryService.selectById(20L)).thenReturn(cat);

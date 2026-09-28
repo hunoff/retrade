@@ -8,6 +8,7 @@ import com.retrade.common.core.enums.ErrorCode;
 import com.retrade.common.core.exception.BizException;
 import com.retrade.common.stock.StockLockManager;
 import com.retrade.common.storage.FileStorageService;
+import com.retrade.product.cache.ProductReadCache;
 import com.retrade.product.config.ProductProperties;
 import com.retrade.product.domain.Category;
 import com.retrade.product.domain.ConditionLevel;
@@ -69,6 +70,7 @@ public class ProductServiceImpl implements ProductService {
     private final FileStorageService fileStorageService;
     private final ProductProperties properties;
     private final StockLockManager stockLockManager;
+    private final ProductReadCache readCache;
 
     public ProductServiceImpl(ProductMapper productMapper,
                               ProductAuditLogMapper auditLogMapper,
@@ -78,7 +80,8 @@ public class ProductServiceImpl implements ProductService {
                               ProductFavoriteService productFavoriteService,
                               FileStorageService fileStorageService,
                               ProductProperties properties,
-                              StockLockManager stockLockManager) {
+                              StockLockManager stockLockManager,
+                              ProductReadCache readCache) {
         this.productMapper = productMapper;
         this.auditLogMapper = auditLogMapper;
         this.productImageService = productImageService;
@@ -88,6 +91,7 @@ public class ProductServiceImpl implements ProductService {
         this.fileStorageService = fileStorageService;
         this.properties = properties;
         this.stockLockManager = stockLockManager;
+        this.readCache = readCache;
     }
 
     // ===== 基础（步骤 5） =====
@@ -119,7 +123,12 @@ public class ProductServiceImpl implements ProductService {
         ProductStatus current = ProductStatus.fromCode(product.getStatus());
         // 非法跃迁由状态机抛 A0006
         ProductStatus next = ProductStateMachine.transition(current, event);
-        return productMapper.updateStatus(id, next.getCode());
+        int rows = productMapper.updateStatus(id, next.getCode());
+        // 状态变更影响详情/推荐/列表（在售集合变化）→ 失效缓存
+        readCache.evictDetail(id);
+        readCache.evictRelated(id);
+        readCache.bumpCatalogVersion();
+        return rows;
     }
 
     // ===== 列表 / 详情 =====
@@ -127,10 +136,12 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public PageVO<ProductListVO> list(ProductQuery query) {
         ProductQuery q = normalizeQuery(query);
-        long total = productMapper.countByCondition(q);
-        long offset = (long) (q.getPage() - 1) * q.getSize();
-        List<ProductWithSeller> rows = productMapper.selectListByCondition(q, offset, q.getSize());
-        return new PageVO<>(rows.stream().map(this::toListVO).toList(), total, q.getPage(), q.getSize());
+        return readCache.getList(q, () -> {
+            long total = productMapper.countByCondition(q);
+            long offset = (long) (q.getPage() - 1) * q.getSize();
+            List<ProductWithSeller> rows = productMapper.selectListByCondition(q, offset, q.getSize());
+            return new PageVO<>(rows.stream().map(this::toListVO).toList(), total, q.getPage(), q.getSize());
+        });
     }
 
     @Override
@@ -144,10 +155,12 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public ProductDetailVO detail(Long id) {
-        ProductWithSeller product = requireVisibleProduct(id);
+        // 浏览量每次都自增（轻量单 UPDATE）；VO 组装走缓存，命中不重复 join/子查询
         productMapper.incrViewCount(id);
-        product.setViewCount(product.getViewCount() == null ? 1 : product.getViewCount() + 1);
-        return toDetailVO(product, true);
+        return readCache.getDetail(id, () -> {
+            ProductWithSeller product = requireVisibleProduct(id);
+            return toDetailVO(product, true);
+        });
     }
 
     @Override
@@ -186,6 +199,8 @@ public class ProductServiceImpl implements ProductService {
         product.setUpdatedAt(now);
 
         Long id = create(product);
+        // 新商品可能进入在售集合 → 令列表缓存整体失效
+        readCache.bumpCatalogVersion();
         String message = properties.isAutoApprove() ? "发布成功，商品已上架" : "发布成功，已进入待审核";
         return new PublishResultVO(id, product.getStatus(), message);
     }
@@ -240,6 +255,10 @@ public class ProductServiceImpl implements ProductService {
         }
 
         productMapper.updateById(product);
+        // 标题/价格/封面等变更影响详情与列表展示 → 失效
+        readCache.evictDetail(id);
+        readCache.evictRelated(id);
+        readCache.bumpCatalogVersion();
         return toListVO(requireProductWithSeller(id));
     }
 
@@ -301,6 +320,10 @@ public class ProductServiceImpl implements ProductService {
         if (product.getCoverImage() == null && !newUrls.isEmpty()) {
             productMapper.updateCoverImage(id, newUrls.get(0));
         }
+        // 图片/封面变更影响详情与列表展示 → 失效
+        readCache.evictDetail(id);
+        readCache.evictRelated(id);
+        readCache.bumpCatalogVersion();
         return productImageService.listUrls(id);
     }
 
@@ -308,12 +331,14 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<ProductListVO> related(Long id) {
-        Product product = requireProduct(id);
-        return productMapper
-                .selectRelated(id, product.getSellerId(), product.getCategoryId(), properties.getRelatedLimit())
-                .stream()
-                .map(this::toListVO)
-                .toList();
+        return readCache.getRelated(id, () -> {
+            Product product = requireProduct(id);
+            return productMapper
+                    .selectRelated(id, product.getSellerId(), product.getCategoryId(), properties.getRelatedLimit())
+                    .stream()
+                    .map(this::toListVO)
+                    .toList();
+        });
     }
 
     // ===== 管理员接口（步骤 7） =====
@@ -332,6 +357,11 @@ public class ProductServiceImpl implements ProductService {
         ProductStatus next = ProductStateMachine.transition(
                 ProductStatus.fromCode(product.getStatus()), event);
         productMapper.updateStatus(productId, next.getCode());
+
+        // 审核/封禁改变在售集合与详情 → 失效缓存
+        readCache.evictDetail(productId);
+        readCache.evictRelated(productId);
+        readCache.bumpCatalogVersion();
 
         // 写审核留痕：状态变更与日志在同一事务，保证可审计
         ProductAuditLog log = new ProductAuditLog();
