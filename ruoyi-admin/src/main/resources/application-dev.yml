@@ -19,3 +19,8 @@ retrade:
   notification:
     mq:
       enabled: false
+  # ===== 事件投递模式（dev 专属） =====
+  # dev 环境由 docker-compose 提供 retrade-rabbitmq，启用事务发件箱经 retrade.events 主题交换机跨实例投递；
+  # 基础 application.yml 保持 false，CI/IT（druid,test）不加载本文件，故测试环境仍走进程内、无需 MQ。
+  event:
+    broker-enabled: true

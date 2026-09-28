@@ -160,9 +160,9 @@ retrade:
     auto-approve: true           # true=发布后直接上架；false=进入待审核，等管理员在后台审核
     max-images: 9                # 单商品图片上限
     related-limit: 6             # 商品详情的相关推荐条数
-  # 事件投递模式：false=进程内（默认，模块化单体单实例，测试无感）；
+  # 事件投递模式：false=进程内（默认，模块化单体单实例，测试无感；CI/IT 不加载 dev profile，走此模式，无需 RabbitMQ）；
   # true=经事务发件箱投递 RabbitMQ（retrade.events 主题交换机），需 docker-compose 的 retrade-rabbitmq 已启动。
-  # 开启后 EventConsumer 自动注册 @RabbitListener 跨实例消费，事件仍「恰好一次处理」（processed_event 去重）。
+  # 本地开发已在 application-dev.yml 置 true（dev 环境有 RabbitMQ）；此处保持 false，避免 CI/测试环境因无 MQ 启动失败。
   event:
-    broker-enabled: true
+    broker-enabled: false
 
