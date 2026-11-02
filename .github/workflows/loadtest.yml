@@ -54,9 +54,14 @@ on:
         description: "快速自测模式 K6_QUICK=1（缩短时长/并发，仅验证逻辑）"
         required: false
         default: "false"
-  schedule:
-    # 每天 UTC 18:00（北京次日 02:00）全量跑一次
-    - cron: "0 18 * * *"
+  # ⛔ 定时触发已停用（2026-11-02）：
+  #   本仓库暂无公网可达的 staging 环境，LOADTEST_BASE_URL 仍是占位值
+  #   https://staging.example.com，定时跑必然连接失败 → 每天一封失败邮件。
+  #   需要压测时在 Actions 页手动 Run workflow（workflow_dispatch）即可；
+  #   等部署了真实预发环境，再取消下面三行注释恢复每日全量。
+  # schedule:
+  #   # 每天 UTC 18:00（北京次日 02:00）全量跑一次
+  #   - cron: "0 18 * * *"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
