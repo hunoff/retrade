@@ -60,6 +60,14 @@ SAFE_VALUES = {
     "retrade123",
 }
 
+# 有意的本地开发 / 测试密钥白名单
+# 这些值只存在于 profile 专属配置文件里(开发/测试环境),不指向任何真实服务。
+# 命名上带 dev-only / test-only 标记,便于人工确认。
+KNOWN_LOCAL_SECRETS = {
+    "retrade-dev-only-jwt-secret-local-development-32bytes-min",
+    "retrade-test-only-jwt-secret-for-integration-test-32bytes",
+}
+
 # 占位符前缀
 PLACEHOLDER_PREFIX = ("${", "$(", "{{", "%s", "changeme", "your-", "your_", "xxx")
 
@@ -78,6 +86,9 @@ def classify(value: str, field: str) -> tuple[str, str] | None:
     """判断一个值是否可疑。返回 (等级, 说明) 或 None 表示无问题。"""
     lower = value.lower()
     if lower in SAFE_VALUES or lower.startswith(PLACEHOLDER_PREFIX):
+        return None
+    # 有意的本地开发/测试密钥 —— 白名单里的确切值,不算问题
+    if value in KNOWN_LOCAL_SECRETS:
         return None
     # 代码表达式(右侧是变量或函数调用)
     if re.search(r"[A-Za-z_]\w*\.\w+\(", value):
@@ -103,8 +114,20 @@ def classify(value: str, field: str) -> tuple[str, str] | None:
 def scan_text(path: Path, text: str) -> list[tuple[str, int, str, str, str]]:
     """扫描文本,返回 [(等级, 行号, 字段, 脱敏值, 说明)]"""
     results = []
+    is_doc = path.suffix.lower() == ".md"
+    in_code_block = False
+
     for line_no, line in enumerate(text.splitlines(), start=1):
         stripped = line.strip()
+
+        # 文档里的代码块内容是示例,不算真实配置
+        if is_doc:
+            if stripped.startswith("```"):
+                in_code_block = not in_code_block
+                continue
+            if in_code_block:
+                continue
+
         if stripped.startswith("#") or stripped.startswith("//") or stripped.startswith("*"):
             continue
         m = FIELD_PATTERN.search(stripped)

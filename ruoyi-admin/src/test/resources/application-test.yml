@@ -47,6 +47,13 @@ minio:
   secret-key: retrade123
   bucket: retrade
 
+# JWT 密钥（测试环境专用值）：测试不读 application.yml 的 ${RETRADE_JWT_SECRET:},
+# 因为 CI 环境变量里没有这个键；此处给一个固定的测试密钥，保证测试可重复。
+# 与开发/生产环境完全隔离 —— 换测试密钥不影响本地登录态,反之亦然。
+retrade:
+  jwt:
+    secret: retrade-test-only-jwt-secret-for-integration-test-32bytes
+
 # 日志降级：集成测试只关心失败，不刷大量 SQL/debug
 logging:
   level:

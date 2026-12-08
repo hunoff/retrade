@@ -16,6 +16,12 @@ minio:
 # ===== 通知与 MQ 开关 =====
 # M0 / M1 关闭；M3 / M4 启用 RabbitMQ 后将该值置 true，并接入 retrade-notify 模块
 retrade:
+  # ===== JWT 密钥（开发环境本地值）=====
+  # 生产环境不使用这里的值 —— 生产由环境变量 RETRADE_JWT_SECRET 注入，
+  # 见 application.yml 的 retrade.jwt.secret。此处仅供本地开发免配置启动。
+  # 换密钥会让已签发的 token 全部失效，仅在需要重置本地登录态时修改。
+  jwt:
+    secret: retrade-dev-only-jwt-secret-local-development-32bytes-min
   notification:
     mq:
       enabled: false
