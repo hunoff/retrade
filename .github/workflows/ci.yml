@@ -79,8 +79,30 @@ jobs:
           maven-version: '3.9.16'
 
       # 集成测试依赖 RuoYi 基础表（sys_config / sys_dict / sys_job / quartz），不在 Flyway 管理范围内。
-      - name: Install MySQL client
-        run: sudo apt-get update && sudo apt-get install -y mysql-client
+      - name: Ensure MySQL client available
+        # ⚠️ 这里踩过坑：原来写的是 `apt-get install -y mysql-client`，
+        # GitHub Actions 的 ubuntu-latest 从 22.04 升级到 24.04 后，
+        # Ubuntu 24.04 的源里已没有独立的 `mysql-client` 元包
+        # （该包 2018 年起 deprecated，24.04 起从源中移除），
+        # apt 直接报 "E: Unable to locate package mysql-client"，
+        # 导致本步骤失败 → 后续「导入 schema」与「跑集成测试」被整体跳过，
+        # CI 显示 Failure，但测试其实一次都没跑过。
+        #
+        # 现在采用三级兜底，任何一种可用即可：
+        #   ① runner 镜像已预装 MySQL 8.0（ubuntu-24.04 镜像自带 mysql client）
+        #   ② default-mysql-client（Ubuntu 元包，解析到 mariadb-client，协议兼容 MySQL）
+        #   ③ mariadb-client（显式安装）
+        run: |
+          set -e
+          if ! command -v mysql >/dev/null 2>&1; then
+            echo "mysql client not found, installing..."
+            sudo apt-get update
+            sudo apt-get install -y default-mysql-client \
+              || sudo apt-get install -y mariadb-client \
+              || sudo apt-get install -y mysql-client-8.0
+          fi
+          mysql --version
+          mysqladmin --version
 
       - name: Import RuoYi base schema into retrade_test
         run: |
