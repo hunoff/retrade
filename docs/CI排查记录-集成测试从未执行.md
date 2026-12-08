@@ -76,9 +76,32 @@ health-cmd **在 mysql:8.0 容器内执行**,容器自带 mysqladmin,
 
 ---
 
-## 四、怎么验证修好了
+## 四、修复结果(已验证)
 
-推上去后看 CI 结果。**关键是要确认这两步真的执行了,而不只是变绿**:
+**2026-12-08 22:59 推送后 CI 全绿**:
+
+```
+job: Backend build                      → ✅ success
+job: Integration tests (MySQL + Redis)  → ✅ success
+job: Frontend build                     → ✅ success
+```
+
+关键步骤执行情况(修复前后对比):
+
+| 步骤 | 修复前 | 修复后 |
+|---|---|---|
+| Ensure MySQL client available | ❌ 失败 | ✅ 通过 |
+| Import RuoYi base schema | ⏭ 跳过 | ✅ 通过 |
+| Run integration tests (*FlowIT) | ⏭ **跳过** | ✅ **真的跑了** |
+
+**这是本项目 CI 历史上第一次集成测试真正执行。** 从 2026-09-28 到 2026-12-08,
+CI 挂了 4 次,每次都是"客户端没装上 → 测试被跳过"。
+
+---
+
+## 五、怎么验证修好了(方法)
+
+**关键是要确认测试真的执行了,而不只是变绿**:
 
 在 CI 日志里找:
 ```
@@ -97,7 +120,7 @@ health-cmd **在 mysql:8.0 容器内执行**,容器自带 mysqladmin,
 
 ---
 
-## 五、给面试官的说法(如果被问到 CI)
+## 六、给面试官的说法(如果被问到 CI)
 
 > 「我之前 CI 一直红,排查发现是 GitHub 把 ubuntu-latest 升到 24.04,
 > 移除了 mysql-client 这个包名,导致装客户端那步失败,
@@ -114,7 +137,7 @@ health-cmd **在 mysql:8.0 容器内执行**,容器自带 mysqladmin,
 
 ---
 
-## 六、附:本次排查用到的命令
+## 七、附:本次排查用到的命令
 
 ```bash
 # 看 CI job 每个步骤的结论(关键:能区分 failed / skipped)
